@@ -7,10 +7,10 @@ import { Reports, Plan, Renewal } from "./Reports";
 import { Terminal } from "./Terminal";
 import { Shifts, History, Settings } from "./Sales";
 import { Catalog } from "./Catalog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as s from "@pos/shared";
 import { call, date, Failure } from "../lib/api";
-import { Form, Field, Action, useLoad } from "../lib/ui";
+import { Form, Field, Action, useLoad, Loading, LoadError } from "../lib/ui";
 function Credentials({ staff = false }: { staff?: boolean }) {
   return (
     <>
@@ -222,12 +222,9 @@ export function Admin() {
               <option value="active">Aktif</option>
             </select>
           </div>
-          {error}
-
-          {!matches?.length && !error && (
-            <p className="muted">
-              {data ? "Tidak ada usaha yang sesuai." : "Memuat usaha…"}
-            </p>
+          {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat usaha…" />}
+          {data && !matches?.length && !error && (
+            <p className="muted">Tidak ada usaha yang sesuai.</p>
           )}
           {matches?.slice(0, limit).map((b) => (
             <details key={b.id} className="merchant-row">
@@ -320,7 +317,8 @@ function Staff() {
       </Form>
       <section className="card">
         <h2>Daftar kasir</h2>
-        {error}
+        {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat kasir…" />}
+        {data && !data.length && <p className="empty-state">Belum ada kasir. Tambahkan lewat formulir di atas.</p>}
         {data?.map((r) => (
           <div className="row justify-between" key={r.id}>
             {r.name} · {r.username || r.email}
@@ -370,7 +368,7 @@ function Activity() {
   return (
     <section className="card ledger">
       <h2>Aktivitas usaha</h2>
-      {logs.error}
+      {logs.error ? <LoadError error={logs.error} retry={logs.refresh} /> : !logs.data && <Loading label="Memuat aktivitas…" />}
       <div className="table-scroll">
         <table>
           <thead>
@@ -385,7 +383,7 @@ function Activity() {
               <tr key={i}>
                 <td>{date(r.created_at)}</td>
                 <td>{r.user_id}</td>
-                <td>{r.action}</td>
+                <td>{({ "sale.create": "Penjualan dibuat", "sale.refund": "Pengembalian dana", "sale.cancel": "Transaksi dibatalkan", "shift.open": "Sif dibuka", "shift.close": "Sif ditutup", "product.create": "Produk ditambah", "product.update": "Produk diubah", "stock.move": "Stok diubah", "admin.notify": "Notifikasi dikirim pengelola", "merchant.approve": "Usaha disetujui", "merchant.reject": "Usaha ditolak", "staff.create": "Kasir ditambah", "auth.login": "Masuk ke akun" } as Record<string,string>)[r.action] || r.action}</td>
               </tr>
             ))}
           </tbody>
@@ -446,6 +444,8 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
           <div className="row justify-between">
             Akhir masa akses <b>{u.until ? date(u.until) + " WIB" : "—"}</b>
           </div>
+          <p className="muted">Perpanjangan dilakukan pengelola DIKABARI setelah pembayaran terverifikasi.</p>
+          <a className="btn primary" href="/#harga">Perpanjang langganan</a>
         </section>
       )}
       {tab === "Keamanan" && (
@@ -496,15 +496,21 @@ export function Workspace({
   connection: string;
 }) {
   const admin = u.role === "superadmin";
-  const [page, go] = useState(
-    admin
-      ? "Platform"
-      : u.enabled && u.role === "owner"
-        ? "Dashboard"
-        : u.enabled
-          ? "Kasir"
-          : "Akun",
+  const pages: Record<string, string> = { dashboard: "Dashboard", kasir: "Kasir", riwayat: "Riwayat", sif: "Sif", katalog: "Katalog", produk: "Katalog", stok: "Stok", laporan: "Laporan", servis: "Servis", akun: "Akun", platform: "Platform" };
+  const fromHash = () => pages[location.hash.replace("#/", "").toLowerCase()];
+  const [page, setPage] = useState(
+    fromHash() || (admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun"),
   );
+  const go = (id: string) => {
+    setPage(id);
+    const slug = Object.keys(pages).find((k) => pages[k] === id);
+    if (slug) history.replaceState(null, "", "#/" + slug);
+  };
+  useEffect(() => {
+    const onHash = () => { const p = fromHash(); if (p) setPage(p); };
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
   return (
     <Shell u={u} page={page} go={go} connection={connection}>
       {page === "Platform" && <Admin />}
