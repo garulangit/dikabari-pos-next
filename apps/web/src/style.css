@@ -3131,3 +3131,6 @@ footer a:hover{color:var(--accent)}
 @media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
  [data-page="Kasir"] [data-cart="true"] .basket{inset:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));height:auto;max-height:none}
 }
+.order-type-toggle{display:flex;background:var(--surface-2,#eef3ee);border:var(--stroke);border-radius:11px;padding:3px;gap:3px}
+.order-type-toggle button{flex:1;border:0;background:transparent;border-radius:8px;min-height:28px;font-weight:700;font-size:.86rem;color:var(--muted)}
+.order-type-toggle button.active{background:var(--brand,#17603a);color:#fff}
