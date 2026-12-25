@@ -88,20 +88,20 @@ export function Shell({
   useEffect(() => {
     let x0 = 0, y0 = 0, drag = false;
     const root = document.documentElement;
-    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; drag = x0 < (root.dataset.open === "true" ? 260 : 72); };
+    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; drag = x0 < (root.dataset.open === "true" ? 260 : 48); };
     const move = (e: TouchEvent) => {
       if (!drag) return;
       const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
       if (Math.abs(dy) > Math.abs(dx) + 30) return;
-      const base = root.dataset.open === "true" ? 260 : 72;
-      const w = Math.max(72, Math.min(260, base + dx));
+      const base = root.dataset.open === "true" ? 260 : 48;
+      const w = Math.max(48, Math.min(260, base + dx));
       root.style.setProperty("--sidebar-w", w + "px");
       root.dataset.dragging = "true";
     };
     const end = (e: TouchEvent) => {
       if (!drag) return;
       const dx = e.changedTouches[0].clientX - x0;
-      const base = root.dataset.open === "true" ? 260 : 72;
+      const base = root.dataset.open === "true" ? 260 : 48;
       toggle(base + dx > 166);
       root.style.removeProperty("--sidebar-w");
       delete root.dataset.dragging;
