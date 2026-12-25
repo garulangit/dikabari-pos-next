@@ -32,7 +32,7 @@ function GlobalSearch({ tabs, label, navigate, page }: { tabs: string[]; label: 
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [products, setProducts] = useState<s.Product[]>([]);
-  const [sales, setSales] = useState<{ id: number; total: number; customer: string | null }[]>([]);
+  const [sales, setSales] = useState<{ id: number; total: number; number: string }[]>([]);
   useEffect(() => {
     if (!open || q.trim().length < 2) { setProducts([]); setSales([]); return; }
     const t = setTimeout(() => {
@@ -60,7 +60,7 @@ function GlobalSearch({ tabs, label, navigate, page }: { tabs: string[]; label: 
         <div className="search-results" role="listbox">
           {menus.map((id) => <button key={id} onMouseDown={() => jump(id)}><Glyph name="layout-grid" size={16} /> Menu {label(id)}</button>)}
           {products.map((x) => <button key={x.id} onMouseDown={() => jump("Kasir", x.name)}><Glyph name="package" size={16} /> {x.name} <small>{rp(x.price)} · stok {x.stock}</small></button>)}
-          {sales.map((x) => <button key={x.id} onMouseDown={() => jump("Riwayat", String(x.id))}><Glyph name="receipt-text" size={16} /> Transaksi #{x.id} <small>{rp(x.total)}{x.customer ? " · " + x.customer : ""}</small></button>)}
+          {sales.map((x) => <button key={x.id} onMouseDown={() => jump("Riwayat", x.number)}><Glyph name="receipt-text" size={16} /> Transaksi {x.number} <small>{rp(x.total)}</small></button>)}
           {!menus.length && !products.length && !sales.length && <p className="muted">Tidak ditemukan.</p>}
         </div>
       )}
@@ -134,12 +134,14 @@ export function Shell({
       : !u.enabled
         ? []
         : [
-            ...(owner ? ["Dashboard"] : []),
+            ...(u.permissions.dashboard ? ["Dashboard"] : []),
             "Kasir",
             "Riwayat",
             "Sif",
-            ...(owner ? ["Katalog", "Stok", "Laporan"] : []),
-            ...(u.repairs_enabled ? ["Servis"] : []),
+            ...(u.permissions.katalog ? ["Katalog"] : []),
+            ...(u.permissions.stok ? ["Stok"] : []),
+            ...(u.permissions.laporan ? ["Laporan"] : []),
+            ...(u.repairs_enabled && u.permissions.servis ? ["Servis"] : []),
           ];
   tabs.push("Akun");
   const label = (id: string) =>
