@@ -802,7 +802,6 @@ function Register({
               <>
                 <QR u={u} />
                 <p className="notice">QRIS manual — periksa mutasi di aplikasi QRIS toko, pastikan nominalnya {rp(total)}, lalu centang diterima.</p>
-                <Field label="Referensi / nama pengirim di mutasi" value={qrisRef} onChange={(e) => setQrisRef(e.target.value)} placeholder="Wajib diisi" />
                 <Field
                   type="checkbox"
                   label="Dana sudah masuk di aplikasi QRIS toko"
