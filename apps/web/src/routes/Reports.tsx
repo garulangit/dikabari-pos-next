@@ -2,7 +2,7 @@ import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { call, rp, date, ping } from "../lib/api";
-import { Form, Field, useLoad, Action } from "../lib/ui";
+import { Form, Field, useLoad, Action, Loading, LoadError } from "../lib/ui";
 export function csv(rows: s.Report["rows"]) {
   const cell = (v: string | number) =>
     typeof v === "number"
@@ -53,7 +53,7 @@ type Navigation = { dashboard: boolean; go: (id: string) => void };
 export function Reports({ dashboard, go }: Navigation) {
   const [preset, choose] = useState("month");
   const [range, set] = useState(period("month"));
-  const { data, error } = useLoad(
+  const { data, error, refresh } = useLoad(
     () => call(s.report, range),
     JSON.stringify(range),
   );
@@ -112,7 +112,8 @@ export function Reports({ dashboard, go }: Navigation) {
             {(["from", "to"] as const).map((key) => (
               <Field
                 key={key}
-                label={key === "from" ? "Dari tanggal" : "Sampai tanggal"}
+                label={key === "from" ? "Dari tanggal (tgl/bln/thn)" : "Sampai tanggal (tgl/bln/thn)"}
+                lang="id-ID"
                 type="date"
                 value={range[key]}
                 onChange={(e) => {
@@ -125,9 +126,9 @@ export function Reports({ dashboard, go }: Navigation) {
         )}
       </div>
       {error ? (
-        <p role="alert">{error}</p>
+        <LoadError error={error} retry={refresh} />
       ) : !data ? (
-        "Memuat…"
+        <Loading label="Memuat laporan…" />
       ) : (
         <Summary
           data={data}
@@ -171,7 +172,13 @@ function Summary({
     revenue: s.totals(items!).revenue,
     count: s.totals(items!).count,
   }));
-  const maxDay = Math.max(1, ...daily.map((d) => d.revenue));
+  const series = hourly
+    ? Array.from({ length: 24 }, (_, h) => {
+        const key = String(h).padStart(2, "0");
+        return daily.find((d) => d.day.startsWith(key)) || { day: key + ".00", revenue: 0, count: 0 };
+      })
+    : daily;
+  const maxDay = Math.max(1, ...series.map((d) => d.revenue));
   const margin = t.revenue ? Math.round((t.profit / t.revenue) * 100) : 0;
   const methods = flows.map((f) => {
     const m = f.payment_method;
@@ -215,7 +222,7 @@ function Summary({
             <div>
               <div className="row justify-between">
                 <span title={r.name}>{r.name}</span>
-                <strong>{r.units}</strong>
+                <strong>{r.units} terjual</strong>
               </div>
               <div>
                 <i style={{ width: (r.units / maxTop) * 100 + "%" }} />
@@ -284,7 +291,7 @@ function Summary({
                 Penjualan per {hourly ? "jam" : "hari"} dalam rupiah
               </small>
             </div>
-            {daily.some((r) => r.revenue) ? (
+            {series.some((r) => r.revenue) ? (
               <div className="trend">
                 <div>
                   {[maxDay, Math.floor(maxDay / 2), 0].map((n, i) => (
@@ -292,7 +299,7 @@ function Summary({
                   ))}
                 </div>
                 <div>
-                  {daily.map((r, i) => (
+                  {series.map((r, i) => (
                     <div
                       key={r.day}
                       tabIndex={0}
@@ -301,7 +308,7 @@ function Summary({
                     >
                       <i style={{ height: (100 * r.revenue) / maxDay + "%" }} />
                       <span>
-                        {i % Math.ceil(daily.length / 5) === 0
+                        {i % Math.ceil(series.length / 5) === 0
                           ? r.day.slice(0, 5)
                           : ""}
                       </span>
