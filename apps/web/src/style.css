@@ -964,3 +964,13 @@ input[type="checkbox"]:checked:before {
 .notif-badge{position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;font-size:.65rem;font-weight:700;border-radius:99px;padding:1px 6px}
 .notif-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(360px,88vw);max-height:70dvh;overflow:auto;z-index:50;box-shadow:var(--shadow)}
 .notif-panel article{border-bottom:var(--stroke);padding:.6rem 0}
+
+/* Panel kiri HP ala referensi: mulai dari atas, label terbaca */
+@media screen and (max-width:1049px){
+  [data-layout="side"] .rail{justify-content:flex-start;padding-top:4.2rem}
+  [data-layout="side"] .identity{display:none}
+  [data-layout="side"] .rail nav{margin-bottom:0;gap:.35rem}
+  [data-layout="side"] nav button{min-height:58px;font-size:.66rem;border-radius:12px}
+  [data-layout="side"] nav button[aria-current]{background:var(--accent);color:var(--panel);border-left:0}
+  [data-layout="side"] nav button[aria-current] svg{color:var(--panel)}
+}
