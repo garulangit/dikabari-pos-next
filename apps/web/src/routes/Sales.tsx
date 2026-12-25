@@ -118,6 +118,28 @@ export function QR({ u }: { u: s.User }) {
     <p>Gunakan QRIS fisik toko.</p>
   );
 }
+export function OpenShift({ onOpened }: { onOpened: () => void }) {
+  return (
+    <div className="open-shift">
+      {" "}
+      <Form
+        submit="Buka sif"
+        onSave={async (f) => {
+          await call(s.open, { cash: +f.cash });
+          onOpened();
+        }}
+      >
+        <Field
+          name="cash"
+          type="number"
+          label="Saldo awal tunai (Rp)"
+          inputMode="numeric"
+          defaultValue={0}
+        />
+      </Form>
+    </div>
+  );
+}
 export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
   const { data, error, refresh } = useLoad(() => call(s.shifts, {}));
   const [selected, select] = useState<number>();
@@ -213,21 +235,15 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
         </section>
       ) : (
         data && (
-          <Form
-            title="Buka sif baru"
-            submit="Buka sif"
-            onSave={async (f) => {
-              await call(s.open, { cash: +f.cash });
-              go("Kasir");
-            }}
-          >
-            <Field
-              name="cash"
-              type="number"
-              label="Modal laci"
-              defaultValue={0}
-            />
-          </Form>
+          <section className="card">
+            <div>
+              <h2>Buka sif baru</h2>
+              <p className="mt-1 muted">
+                Hitung uang tunai di laci sebelum mulai berjualan.
+              </p>
+            </div>
+            <OpenShift onOpened={() => go("Kasir")} />
+          </section>
         )
       )}
       <section className="card ledger">

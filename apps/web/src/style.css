@@ -2812,3 +2812,25 @@ main:has(.landing) + footer {
   min-height: 56px;
   font-size: 16px;
 }
+.open-shift {
+  width: 100%;
+  max-width: 576px;
+}
+.open-shift form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+.open-shift label {
+  flex: 1 1 190px;
+}
+.open-shift button {
+  flex: 1 0 auto;
+}
+.open-shift .notice {
+  flex-basis: 100%;
+}
