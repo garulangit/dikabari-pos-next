@@ -5,7 +5,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Area | Blade | React | Status |
 |---|---|---|---|
 | Shell | components/{layout,brand,icon,theme,theme-init,messages} | main, routes/Account, lib/{Appearance,Shell,ui,Notifications} | Terporting · shell · HP ikon tetap dan panel terbuka, tab opsional |
-| Instalasi | components/{pwa-install,pwa-update} | lib/Install | Instalasi tersedia, pemberitahuan pembaruan tidak setara |
+| Instalasi | components/{pwa-install,pwa-update} | lib/Install | Terporting · install · dialog dibandingkan dengan fragmen Blade statis, aktivasi pembaruan belum diuji |
 | Dashboard | reports/{dashboard,header,best} | routes/Reports | Terporting · dashboard · tren mengikuti data yang tersedia |
 | Kasir | sales/{pos,cart,options,held,payment} | routes/Terminal | Terporting · kasir + cart + pay · pilihan tetap dari Kombinasi |
 | Transaksi | sales/{index,table,show} | routes/Sales | Terporting · sales + receipt · filter langsung seperti rebuild |
@@ -18,9 +18,9 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Pelanggan | repairs/customers | routes/Workshop | Terporting · customers · riwayat dibatasi pada tiket yang dimuat |
 | Pelacakan | tracking/{layout,index,show,approval,decision} | routes/Portal | Terporting · tracking + result + offer + decision · nama usaha tersedia setelah pencarian, konfirmasi tetap mengikuti rebuild |
 | Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Terporting · platform + manage · masa aktif termasuk uji coba, riwayat per usaha |
-| Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Terporting · auth + register + forgot + reset · kolom wajib tetap mengikuti rebuild |
+| Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Terporting · login + register + forgot + reset · kolom wajib tetap mengikuti rebuild |
 | Beranda | home, doodles | routes/Home | Terporting · landing + features + menu · gambar asli dari public dan doodles |
-| Legal | legal | routes/Home | Terporting · legal · privacy + terms · isi draf mengikuti rebuild |
+| Legal | legal | routes/Home | Terporting · privacy + terms · isi draf mengikuti rebuild |
 | Galat dan email | errors/{minimal,4xx,5xx}, auth/reset-email | — | Respons server, tanpa halaman React setara |
 | Paginasi | pagination | routes/{Account,Sales,Terminal} | API memakai batas dan kursor, tanpa nomor halaman |
 
