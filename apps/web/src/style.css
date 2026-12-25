@@ -2945,3 +2945,5 @@ main:has(.landing) + footer {
 .chips{position:relative;z-index:10;background:var(--bg,#f7f8f7)}
 .shelf{position:relative;z-index:0}
 .shelf .unpick{z-index:1}
+.sidebar{transition:width .28s cubic-bezier(.32,.72,0,1)}
+html[data-dragging="true"] .sidebar{width:var(--sidebar-w)!important;transition:none}
