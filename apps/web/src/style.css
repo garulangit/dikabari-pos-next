@@ -2940,3 +2940,5 @@ main:has(.landing) + footer {
  .product-price{white-space:nowrap}
 }
 .shelf .unpick{top:auto!important;bottom:52px;right:8px}
+.menu-toggle{display:none!important}
+.brand-row button{margin-left:auto}
