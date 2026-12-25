@@ -3138,3 +3138,11 @@ footer a:hover{color:var(--accent)}
 [data-page="Kasir"] .basket-foot .cart-actions .hold-btn{flex:0 0 42px;width:42px;padding:0;display:grid;place-items:center}
 [data-page="Kasir"] .basket-foot .cart-actions .order-type-toggle{flex:1 1 auto;min-width:0}
 [data-page="Kasir"] .order-type-toggle button{font-size:.78rem;white-space:nowrap;padding:0 4px;min-width:0;overflow:hidden}
+
+/* Panel Pesanan: tab+antrian tetap atas, sisanya scroll bersama sampai Bayar */
+@media screen{
+ [data-page="Kasir"] .basket-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-right:2px;scrollbar-gutter:stable}
+ [data-page="Kasir"] .basket-scroll .order-lines{flex:0 0 290px}
+ [data-page="Kasir"] .basket-scroll .basket-foot{flex:0 0 auto;margin-top:auto}
+ [data-page="Kasir"] .basket-scroll .order-line,[data-page="Kasir"] .basket-scroll .cart-actions,[data-page="Kasir"] .basket-scroll label{touch-action:pan-y}
+}
