@@ -112,7 +112,7 @@ export function auth(app: API) {
       path: "/",
       secure: true,
       httpOnly: true,
-      sameSite: "Lax",
+      sameSite: c.env.APP_ENV === "staging" ? "None" : "Lax",
       maxAge: 43200,
     });
     await audit(sql, u.merchant_id, u.id, "account.login");
