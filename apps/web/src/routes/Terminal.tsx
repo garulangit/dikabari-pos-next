@@ -129,6 +129,7 @@ function Register({
   const store = useRef<Awaited<
     ReturnType<typeof openDraftStore<Draft>>
   > | null>(null);
+  const displayDialog = useRef<HTMLDialogElement>(null);
   const paymentDialog = useRef<HTMLDialogElement>(null);
   const [cartOpen, openCart] = useState(false);
   const [draft, set] = useState<Draft>(),
@@ -306,6 +307,10 @@ function Register({
         <p>Periksa riwayat sebelum melanjutkan.</p>
       </section>
     );
+  const toggleScreen = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen?.();
   const filtered = data.products.filter(
     (x) =>
       [x.name, x.sku, x.barcode]
@@ -336,7 +341,7 @@ function Register({
               aria-label="Cari produk"
               className="grow"
               ref={input}
-              placeholder="Cari produk atau barcode"
+              placeholder="Cari"
               title="Cari produk atau barcode (F2)"
               value={q}
               onChange={(e) => {
@@ -357,6 +362,7 @@ function Register({
             />
             <button aria-label="Sif kasir aktif" onClick={() => go("Sif")}>
               <Glyph name="clock-3" />
+              <span>Sif</span>
             </button>
             <button
               aria-label="Pesanan tersimpan"
@@ -368,27 +374,68 @@ function Register({
               }}
             >
               <Glyph name="history" />
+              <span>Tersimpan</span>
               {held.length || null}
             </button>
-            <select
-              aria-label="Tampilan"
-              onChange={(e) => view(e.target.value)}
+            <button
+              aria-label="Tampilan kasir"
+              onClick={() => displayDialog.current?.showModal()}
             >
-              <option>Foto</option>
-              <option>Ringkas</option>
-              <option>Daftar</option>
-            </select>
+              <Glyph name="layout-grid" />
+            </button>
             <button
               aria-label="Layar penuh"
-              onClick={() =>
-                document.fullscreenElement
-                  ? document.exitFullscreen()
-                  : document.documentElement.requestFullscreen?.()
-              }
+              className="screen-toggle"
+              onClick={toggleScreen}
             >
               <Glyph name="maximize" />
-              <span>Layar penuh</span>
             </button>
+            <dialog
+              ref={displayDialog}
+              aria-labelledby="display-title"
+              className="display-dialog"
+            >
+              <div className="card">
+                <div className="row justify-between">
+                  <h2 id="display-title">Tampilan kasir</h2>
+                  <button
+                    aria-label="Tutup"
+                    onClick={() => displayDialog.current?.close()}
+                  >
+                    <Glyph name="x" />
+                  </button>
+                </div>
+                {(
+                  [
+                    ["Foto", "layout-grid"],
+                    ["Ringkas", "rows-3"],
+                    ["Daftar", "list"],
+                  ] as const
+                ).map(([label, icon]) => (
+                  <button
+                    key={label}
+                    aria-pressed={mode === label}
+                    onClick={() => {
+                      view(label);
+                      displayDialog.current?.close();
+                    }}
+                  >
+                    <Glyph name={icon} />
+                    {label}
+                    {mode === label && <Glyph name="check" />}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    displayDialog.current?.close();
+                    void toggleScreen();
+                  }}
+                >
+                  <Glyph name="maximize" />
+                  Layar penuh
+                </button>
+              </div>
+            </dialog>
           </div>
           <div className="row chips">
             {[
@@ -464,7 +511,10 @@ function Register({
                     </b>
                   )}
                 </span>
-                <span className="accent">{rp(x.price)}</span>
+                <span className="accent product-price">
+                  {rp(x.price)}
+                  <Glyph name="plus" size={16} />
+                </span>
                 {x.track_stock && (
                   <span className="muted">Stok {x.stock - x.held}</span>
                 )}
@@ -481,7 +531,7 @@ function Register({
                   localStorage.setItem(favKey, JSON.stringify(a));
                 }}
               >
-                <Glyph name="star" />
+                <Glyph name="star" size={18} />
               </button>
             </article>
           ))}
@@ -547,62 +597,69 @@ function Register({
         {!lines.length && (
           <p className="muted">Pilih produk untuk memulai pesanan.</p>
         )}
-        {lines.map(({ product, value, stale, l }, i) => {
-          const update = (quantity: number) =>
-            change({
-              items: active.items
-                .map((x, j) => (i === j ? { ...x, quantity } : x))
-                .filter((x) => x.quantity > 0),
-            });
-          return (
-            <div key={i} className="stack">
-              <strong>
-                {product?.name || "Item tidak tersedia"} ·{" "}
-                {rp((value?.price || 0) * l.quantity)}
-              </strong>
-              <small>
-                {value?.options.join(", ")} {l.note}
-              </small>
-              {stale && (
-                <p className="notice">
-                  Harga atau opsi berubah. Hapus dan pilih ulang.
-                </p>
-              )}
-              <div className="row">
-                <button
-                  aria-label="Kurangi jumlah"
-                  onClick={() => update(l.quantity - 1)}
-                >
-                  −
-                </button>
-                {l.quantity}
-                <button
-                  aria-label="Tambah jumlah"
-                  disabled={l.quantity === 999}
-                  onClick={() => update(l.quantity + 1)}
-                >
-                  +
-                </button>
-                <button onClick={() => product && select(product)}>
-                  Kombinasi
-                </button>
-                <button aria-label="Hapus item" onClick={() => update(0)}>
-                  ×
-                </button>
+        <div className="order-lines">
+          {lines.map(({ product, value, stale, l }, i) => {
+            const update = (quantity: number) =>
+              change({
+                items: active.items
+                  .map((x, j) => (i === j ? { ...x, quantity } : x))
+                  .filter((x) => x.quantity > 0),
+              });
+            return (
+              <div key={i} className="stack">
+                <strong className="row justify-between">
+                  <span>{product?.name || "Item tidak tersedia"}</span>
+                  <span>{rp((value?.price || 0) * l.quantity)}</span>
+                </strong>
+                <small>
+                  {value?.options.join(", ")} {l.note}
+                </small>
+                {stale && (
+                  <p className="notice">
+                    Harga atau opsi berubah. Hapus dan pilih ulang.
+                  </p>
+                )}
+                <div className="row">
+                  <button
+                    className="edit-line"
+                    onClick={() => product && select(product)}
+                  >
+                    <Glyph name="pencil" size={14} />
+                    Kombinasi
+                  </button>
+                  <button
+                    aria-label="Kurangi jumlah"
+                    onClick={() => update(l.quantity - 1)}
+                  >
+                    −
+                  </button>
+                  {l.quantity}
+                  <button
+                    aria-label="Tambah jumlah"
+                    disabled={l.quantity === 999}
+                    onClick={() => update(l.quantity + 1)}
+                  >
+                    <Glyph name="plus" size={16} />
+                  </button>
+                  <button aria-label="Hapus item" onClick={() => update(0)}>
+                    ×
+                  </button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
         <div className="cart-actions">
-          {" "}
           <button
             disabled={!lines.length || held.length >= 20}
             onClick={() => write({ held: [...held, active], active: blank })}
           >
-            Tahan
+            <Glyph name="history" size={16} /> Tahan
           </button>
           <details>
-            <summary>Lainnya · Diskon {rp(active.discount)}</summary>
+            <summary>
+              Lainnya {active.discount > 0 && "· Diskon " + rp(active.discount)}
+            </summary>
             <Field
               type="number"
               label="Diskon rupiah"
@@ -622,7 +679,8 @@ function Register({
           </details>
         </div>
         <h2 className="total">
-          Total <span>{rp(total)}</span>
+          {active.order_type === "takeaway" ? "Bawa pulang" : "Makan di tempat"}{" "}
+          <span>{rp(total)}</span>
         </h2>
         <button
           aria-label="Buka pembayaran"

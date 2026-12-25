@@ -461,10 +461,7 @@ form {
   .tools button {
     padding: 0;
   }
-  .tools select {
-    padding-inline: 6px;
-    width: 88px;
-  }
+
   .tools input {
     width: 0;
     padding-inline: 0.65rem;
@@ -641,9 +638,7 @@ input[type="checkbox"]:checked:before {
   .tools input {
     width: 100%;
   }
-  .tools select {
-    flex: 1;
-  }
+
   .tools button span {
     display: inline;
   }
@@ -1592,7 +1587,7 @@ main.internal {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
-@media (min-width: 1500px) {
+@media (min-width: 1408px) {
   .shelf {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1636,11 +1631,9 @@ main.internal {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .tools input {
-    flex-basis: 100%;
+    flex: 1 1 0;
   }
-  .tools select {
-    flex: 1;
-  }
+
   .tools {
     gap: 5px;
   }
@@ -1651,15 +1644,12 @@ main.internal {
     font-size: 0.875rem;
   }
 }
-@media (max-width: 500px) {
+@media (max-width: 479px) {
   .shelf {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 365px) {
-  .tools select {
-    min-width: 72px;
-  }
   .tools {
     gap: 3px;
   }
@@ -2687,4 +2677,138 @@ main:has(.landing) + footer {
   z-index: 110;
   width: min(368px, 100vw - 24px);
   box-shadow: var(--shadow);
+}
+
+@media (min-width: 800px) and (max-width: 1023px),
+  (min-width: 1184px) and (max-width: 1279px) {
+  .shelf {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 640px) {
+  .tools button span {
+    display: inline;
+  }
+}
+@media (max-width: 639px) {
+  .tools .screen-toggle {
+    display: none;
+  }
+  .tools input {
+    padding-right: 4px;
+  }
+  .chips button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+.tools .display-dialog {
+  margin: auto;
+  background: var(--panel);
+  color: var(--ink);
+  width: min(90vw, 384px);
+  border-radius: var(--radius);
+}
+.display-dialog::backdrop {
+  background: var(--veil);
+}
+.display-dialog .card > button {
+  justify-content: start;
+  padding-inline: 12px;
+}
+.display-dialog button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--accent);
+}
+.display-dialog button[aria-pressed="true"] svg:last-child {
+  margin-left: auto;
+}
+.shelf .product-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shelf .product-price svg {
+  background: var(--mint);
+  border-radius: 50%;
+  padding: 4px;
+  width: 24px;
+  height: 24px;
+}
+.shelf article .star {
+  background: none;
+  color: var(--muted);
+}
+.shelf article .star svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  background: var(--panel);
+  border-radius: 50%;
+}
+.shelf article .star[aria-pressed="true"] {
+  color: var(--orange);
+}
+.shelf article > button:first-child {
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+}
+.shelf article > button .accent {
+  font-size: 14px;
+}
+.shelf.list .product-price svg {
+  display: none;
+}
+.basket > .row:first-child {
+  border-bottom: var(--stroke);
+  padding-bottom: 8px;
+}
+.order-lines {
+  min-height: 126px;
+  overflow: auto;
+  flex: 1 1 auto;
+}
+.order-lines > .stack {
+  border-bottom: var(--stroke);
+  padding: 8px 0;
+}
+.order-lines .row {
+  justify-content: flex-end;
+}
+.order-lines strong.row {
+  justify-content: space-between;
+}
+.order-lines .row .edit-line {
+  margin-right: auto;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  padding-inline: 0;
+  font-size: 12px;
+}
+.order-lines button[aria-label="Tambah jumlah"] {
+  color: var(--accent);
+  background: var(--mint);
+  border: 0;
+}
+.order-lines button[aria-label="Hapus item"] {
+  color: var(--danger);
+  border: 0;
+}
+.order-lines .row button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.cart-actions {
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+.cart-actions summary {
+  font-weight: 650;
+}
+.basket .checkout {
+  min-height: 56px;
+  font-size: 16px;
 }
