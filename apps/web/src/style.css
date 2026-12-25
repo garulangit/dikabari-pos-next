@@ -2924,3 +2924,10 @@ main:has(.landing) + footer {
 [data-layout="tabs"] nav button:nth-child(7n+6) svg{color:#0369a1}
 [data-layout="tabs"] nav button:nth-child(7n) svg{color:#15803d}
 [data-layout="tabs"] nav button[aria-current]{background:var(--mint);border-color:var(--accent);transform:translateY(-3px);box-shadow:0 10px 24px rgb(0 0 0/.12)}
+.unpick{width:28px!important;height:28px!important;min-height:28px!important;padding:0!important;font-size:.95rem}
+@media (orientation:landscape) and (min-width:700px){
+ .terminal{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(300px,32%)!important;gap:1rem;align-items:start}
+ .basket{position:sticky!important;top:76px;max-height:calc(100dvh - 92px);overflow:auto}
+}
+.shelf article{position:relative!important;overflow:hidden}
+.shelf .unpick{position:absolute!important;top:6px;right:6px;z-index:5;width:26px!important;height:26px!important;min-width:26px;min-height:26px!important;padding:0!important;border-radius:50%;font-size:.85rem}
