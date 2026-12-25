@@ -2958,3 +2958,5 @@ html[data-dragging="true"] .sidebar nav button{justify-content:flex-start!import
 .load-error{display:flex;gap:1rem;align-items:center;justify-content:space-between}
 input[type="checkbox"],input[type="radio"]{width:24px;height:24px;min-width:24px;accent-color:var(--accent,#0f766e)}
 .notif-item{display:block;padding:.6rem 0;border-bottom:var(--stroke,1px solid #e5e7eb);color:inherit;text-decoration:none}
+.trend>div:last-child>div>span{white-space:nowrap;overflow:visible;text-align:center}
+.trend{overflow:hidden}
