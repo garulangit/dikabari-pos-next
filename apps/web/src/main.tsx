@@ -20,16 +20,21 @@ function App() {
       throw e;
     }),
   );
+  const [plan, setPlan] = useState<Awaited<ReturnType<typeof ping>>>();
   const [info, setInfo] = useState("Memeriksa koneksi…");
   useEffect(() => {
     const check = () =>
       ping()
-        .then((p) =>
+        .then((p) => {
+          setPlan(p);
           setInfo(
             `${rp(p.monthly_price)}/bulan · Uji coba ${p.trial_days} hari`,
-          ),
-        )
-        .catch(() => setInfo("Server tidak terhubung"));
+          );
+        })
+        .catch(() => {
+          setPlan(undefined);
+          setInfo("Server tidak terhubung");
+        });
     check();
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
@@ -40,16 +45,19 @@ function App() {
       location.pathname,
     ) &&
     !location.pathname.startsWith("/cek/");
+  const landing = !internal && location.pathname === "/";
   return (
     <>
-      {!internal && !location.pathname.startsWith("/cek/") && (
-        <header className="public-header">
-          <a href="/">
-            <Brand />
-          </a>
-          <Mode />
-        </header>
-      )}
+      {!internal &&
+        location.pathname !== "/" &&
+        !location.pathname.startsWith("/cek/") && (
+          <header className="public-header">
+            <a href="/">
+              <Brand />
+            </a>
+            <Mode />
+          </header>
+        )}
       <main className={internal ? "internal" : "public"}>
         {["/privasi", "/ketentuan"].includes(location.pathname) ? (
           <Legal />
@@ -66,18 +74,20 @@ function App() {
         ) : user.data ? (
           <Workspace u={user.data} connection={info} />
         ) : location.pathname === "/" ? (
-          <Home plan={info} />
+          <Home price={plan?.monthly_price} trial={plan?.trial_days} />
         ) : (
           <Login plan={info} />
         )}
       </main>
       <footer className="row justify-between">
-        {info}
+        {!landing && info}
         <Install />
-        <div className="row">
-          <a href="/privasi">Privasi</a>
-          <a href="/ketentuan">Ketentuan</a>
-        </div>
+        {!landing && (
+          <div className="row">
+            <a href="/privasi">Privasi</a>
+            <a href="/ketentuan">Ketentuan</a>
+          </div>
+        )}
       </footer>
     </>
   );

@@ -19,7 +19,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Pelacakan | tracking/{layout,index,show,approval,decision} | routes/Portal | Terporting · tracking + result + offer + decision · nama usaha tersedia setelah pencarian, konfirmasi tetap mengikuti rebuild |
 | Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Terporting · platform + manage · masa aktif termasuk uji coba, riwayat per usaha |
 | Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Terporting · auth + register + forgot + reset · kolom wajib tetap mengikuti rebuild |
-| Beranda | home, doodles | routes/Home | Antre |
+| Beranda | home, doodles | routes/Home | Terporting · landing + features + menu · gambar asli dari public dan doodles |
 | Legal | legal | routes/Home | Antre |
 | Galat dan email | errors/{minimal,4xx,5xx}, auth/reset-email | — | Respons server, tanpa halaman React setara |
 | Paginasi | pagination | routes/{Account,Sales,Terminal} | API memakai batas dan kursor, tanpa nomor halaman |
