@@ -3054,3 +3054,51 @@ footer a:hover{color:var(--accent)}
 .order-line-actions .edit-line{min-height:30px}
 .basket .order-lines .order-line-actions button{min-width:30px;min-height:30px;height:30px}
 .basket .order-line{padding:4px 2px}
+
+/* Kasir native: body tidak scroll, katalog & Pesanan scroll sendiri-sendiri */
+@media screen{
+ body:has(.workspace[data-page="Kasir"]){overflow:hidden}
+ body:has(.workspace[data-page="Kasir"]) footer{display:none}
+ main.internal:has(>.workspace[data-page="Kasir"]){width:auto;margin:0}
+ .workspace[data-page="Kasir"]{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ .workspace[data-page="Kasir"] .topbar{flex:0 0 auto;position:relative;top:auto}
+ [data-page="Kasir"] .content{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 12px;gap:0}
+ [data-page="Kasir"] .content:has(>.terminal){overflow:hidden}
+ [data-page="Kasir"] .terminal{display:grid;height:100%;min-height:0;align-items:stretch;gap:12px}
+ [data-page="Kasir"] .catalog-col{display:flex;flex-direction:column;min-height:0;min-width:0;gap:8px}
+ [data-page="Kasir"] .catalog-bar{flex:0 0 auto}
+ [data-page="Kasir"] .catalog-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 4px 10px 2px;display:grid;align-content:start;gap:10px}
+ [data-page="Kasir"] .catalog-scroll .show-more{justify-self:center;min-height:40px}
+ /* Kartu Pesanan native card: stuck full-height, footer nempel bawah */
+ [data-page="Kasir"] .basket{position:relative;top:auto;height:100%;max-height:none;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px;gap:6px;font-size:.9rem}
+ [data-page="Kasir"] .basket>*{flex-shrink:0}
+ [data-page="Kasir"] .basket .order-lines,[data-page="Kasir"] .basket .held-list{flex:1 1 auto;flex-shrink:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:2px}
+ [data-page="Kasir"] .basket-tabs{padding-bottom:6px}
+ [data-page="Kasir"] .basket-tabs>button[role="tab"]{min-height:34px;border-radius:9px;font-size:.88rem}
+ [data-page="Kasir"] .queue-chip{padding:5px 9px;font-size:.8rem}
+ [data-page="Kasir"] .basket-foot{gap:4px;padding-top:7px}
+ [data-page="Kasir"] .basket-foot .cart-actions>*{min-height:34px;height:34px;padding:0 10px;font-size:.86rem}
+ [data-page="Kasir"] .basket-foot label{font-size:.85rem}
+ [data-page="Kasir"] .basket-foot label input{flex:1;min-height:34px;height:34px}
+ [data-page="Kasir"] .basket-foot .total{font-size:1rem;padding-top:4px}
+ [data-page="Kasir"] .basket-foot .checkout{min-height:46px;font-size:.95rem}
+ [data-page="Kasir"] .order-line{padding:4px 2px;gap:1px}
+ [data-page="Kasir"] .order-line-actions button{min-width:28px;min-height:28px;height:28px}
+}
+@media screen and (orientation:landscape) and (min-width:700px){
+ [data-page="Kasir"] .terminal{grid-template-columns:minmax(0,1fr) 296px!important}
+ [data-page="Kasir"] .basket{display:flex!important}
+ [data-page="Kasir"] .terminal .jump{display:none}
+}
+@media screen and (min-width:1280px) and (orientation:landscape){
+ [data-page="Kasir"] .terminal{grid-template-columns:minmax(0,1fr) 320px!important}
+}
+@media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
+ [data-page="Kasir"] .content{padding:8px 10px}
+ [data-page="Kasir"] .terminal{grid-template-columns:minmax(0,1fr)!important}
+ [data-page="Kasir"] .catalog-scroll{padding-bottom:78px}
+ [data-page="Kasir"] .basket{display:none}
+ [data-page="Kasir"] [data-cart="true"] .basket{display:flex;position:fixed;inset:0;z-index:35;height:100dvh;margin:0;border-radius:0}
+ [data-page="Kasir"] .terminal .jump{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;z-index:4;min-height:52px}
+ [data-layout="side"] [data-page="Kasir"] .terminal .jump{left:calc(var(--rail) + 12px)}
+}
