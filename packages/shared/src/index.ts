@@ -45,7 +45,21 @@ export const login = endpoint(
   z.object({ username: text(255).toLowerCase(), password: secret }).strict(),
   ok,
 );
+export const permKeys = ["dashboard","katalog","stok","laporan","servis","diskon","refund"] as const;
+export type PermKey = (typeof permKeys)[number];
+export const permissions = z.object({
+  dashboard: z.boolean().optional(), katalog: z.boolean().optional(),
+  stok: z.boolean().optional(), laporan: z.boolean().optional(),
+  servis: z.boolean().optional(), diskon: z.boolean().optional(),
+  refund: z.boolean().optional(),
+}).strict().transform((p) => ({
+  dashboard: !!p.dashboard, katalog: !!p.katalog, stok: !!p.stok,
+  laporan: !!p.laporan, servis: !!p.servis, diskon: p.diskon !== false,
+  refund: !!p.refund,
+}));
+export type Permissions = z.output<typeof permissions>;
 const profile = z.object({
+  permissions: permissions.nullable().transform((p) => p ?? permissions.parse({})),
   prevent_negative: z.boolean().nullable(),
   logo: z.string().nullable(),
   id,
@@ -82,6 +96,7 @@ export const staff = endpoint(
       active: z.boolean(),
       email: z.string().nullable(),
       username: z.string().nullable(),
+      permissions: permissions.nullable().transform((p) => p ?? permissions.parse({})),
     }),
   ),
 );
@@ -89,6 +104,7 @@ export const hire = endpoint(
   "staff/add",
   account
     .extend({
+      permissions: permissions.optional(),
       current: secret,
       username: z.union([username, z.string().email().toLowerCase()]),
     })
@@ -749,6 +765,7 @@ export const changeStaff = endpoint(
     .object({
       id,
       name: text(80),
+      permissions: permissions.optional(),
       current: secret,
       password: password.optional(),
     })

@@ -66,10 +66,11 @@ export function auth(app: API) {
     await verify(sql, u, d.current);
     const patch = d.password
       ? {
+          ...(d.permissions ? { permissions: sql.json(d.permissions) } : {}),
           name: d.name,
           password: await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12),
         }
-      : { name: d.name };
+      : { name: d.name, ...(d.permissions ? { permissions: sql.json(d.permissions) } : {}) };
     const [r] =
       await sql`update users set ${sql(patch)},session_version=session_version+1,updated_at=now() where merchant_id=${u.merchant_id} and id=${d.id} and role='cashier' returning email`;
     check(r, "Kasir tidak ditemukan.", 404);
@@ -145,13 +146,13 @@ export function auth(app: API) {
     s.staff,
     "owner",
     async (sql, _, u) =>
-      sql`select id,name,username,email,active from users where merchant_id=${u.merchant_id} and role='cashier' order by name`,
+      sql`select id,name,username,email,active,permissions from users where merchant_id=${u.merchant_id} and role='cashier' order by name`,
   );
   route(app, s.hire, "owner", async (sql, d, u, c) => {
     await verify(sql, u, d.current);
     const email = d.username.includes("@");
     const [r] =
-      await sql`insert into users(merchant_id,role,name,username,email,password,created_at,updated_at) values(${u.merchant_id},'cashier',${d.name},${email ? null : d.username},${email ? d.username : null},${await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12)},now(),now()) returning id`;
+      await sql`insert into users(merchant_id,role,name,username,email,password,permissions,created_at,updated_at) values(${u.merchant_id},'cashier',${d.name},${email ? null : d.username},${email ? d.username : null},${await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12)},${sql.json(d.permissions ?? { diskon: true })},now(),now()) returning id`;
     await audit(sql, u.merchant_id, u.id, "staff.add", { id: r.id });
     return { ok: true };
   });
