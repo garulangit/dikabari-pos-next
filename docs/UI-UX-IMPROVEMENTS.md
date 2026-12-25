@@ -12,3 +12,11 @@ reduced-motion. Keputusan user dipertahankan: Dashboard atas + awal owner,
 Tema1 panel kiri (HP rail sempit), Keluar di Akun, Tema2 tab bawah HP,
 klik menu langsung default, badge/warna item terpilih, nota popup,
 notifikasi lonceng, dark totally dark, ikon matahari/bulan.
+
+## Responsive rebuild 25 Des (putaran 2)
+Tema 1 di ≤1049px: navigasi bawah muat semua menu, bukan sidebar
+permanen/rail. Dashboard bento HP 2 kolom, hero/chart/donut/terlaris
+lebar penuh, rupiah nowrap tabular, nama produk tidak 1 huruf/baris.
+Katalog HP: nama full-width. Kasir HP: nama maks 2 baris. Token
+semantik danger/warn; tombol utama disabled tetap terbaca. Matriks
+audit: docs/UI-AUDIT-MATRIX.md.

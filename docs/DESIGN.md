@@ -5,11 +5,11 @@
 Untuk kasir yang berulang kali mencari item, memeriksa jumlah, dan menerima uang,
 prioritasnya adalah posisi kontrol yang stabil dan nilai rupiah yang mudah dibaca.
 Pencarian sistem desain ui-ux-pro-max untuk ritel menyarankan minimalisme Swiss,
-grid, hijau dan pasangan Rubik / Nunito Sans. Gunakan Rubik untuk judul dan
-Nunito Sans untuk isi bila tersedia di perangkat. Fallback system-ui menghindari
-unduhan font saat buka toko. Angka tabular menjaga posisi digit tetap sejajar.
+grid dan hijau. Tipografi memakai stack sistem ala Apple
+(-apple-system/SF Pro, fallback Segoe UI/system-ui) — nol unduhan font
+saat buka toko, rasa native di HP kasir. Angka tabular menjaga posisi digit tetap sejajar.
 
-Ikon garis SVG inline memakai bidang 24 × 24 dan mengikuti warna teks.
+Ikon Phosphor (MIT) SVG inline viewBox 256 dan mengikuti warna teks.
 Ikon navigasi selalu disertai label. Warna lembut membantu pencarian visual,
 sedangkan garis, posisi, teks, dan tanda centang menyampaikan pilihan aktif.
 
