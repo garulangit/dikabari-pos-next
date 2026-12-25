@@ -1,7 +1,7 @@
 import { Mode } from "./lib/Appearance";
 import { Home, Legal } from "./routes/Home";
 import { Install } from "./lib/Install";
-import { Notifications } from "./lib/Notifications";
+import { Brand } from "./lib/Shell";
 import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
@@ -34,16 +34,23 @@ function App() {
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
   }, []);
+  const internal =
+    !!user.data &&
+    !["/privasi", "/ketentuan", "/forgot-password", "/reset-password"].includes(
+      location.pathname,
+    ) &&
+    !location.pathname.startsWith("/cek/");
   return (
     <>
-      <header>
-        <strong className="row">
-          <img className="size-9 rounded-lg" src="/icons/192.png" alt="" />
-          DIKABARI <b>POS</b>
-        </strong>
-        <span className="row"><Notifications /><Mode /></span>
-      </header>
-      <main>
+      {!internal && (
+        <header className="public-header">
+          <a href="/">
+            <Brand />
+          </a>
+          <Mode />
+        </header>
+      )}
+      <main className={internal ? "internal" : "public"}>
         {["/privasi", "/ketentuan"].includes(location.pathname) ? (
           <Legal />
         ) : ["/forgot-password", "/reset-password"].includes(
@@ -57,7 +64,7 @@ function App() {
         ) : user.data === undefined ? (
           "Memuat…"
         ) : user.data ? (
-          <Workspace u={user.data} />
+          <Workspace u={user.data} connection={info} />
         ) : location.pathname === "/" ? (
           <Home plan={info} />
         ) : (

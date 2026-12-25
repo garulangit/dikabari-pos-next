@@ -1,3 +1,4 @@
+import { Shell } from "../lib/Shell";
 import { Layout, Icon } from "../lib/Appearance";
 import { Challenge } from "../lib/Challenge";
 import { Configure, Workshop } from "./Workshop";
@@ -307,81 +308,22 @@ export function Account({ u }: { u: s.User }) {
     </>
   );
 }
-export function Workspace({ u }: { u: s.User }) {
+export function Workspace({ u,connection }: { u: s.User; connection:string }) {
   const admin = u.role === "superadmin";
   const [page, go] = useState(
     admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun",
   );
-  const tabs = admin
-    ? ["Platform", "Akun"]
-    : u.enabled && u.role === "owner"
-      ? [
-          "Dashboard",
-          "Kasir",
-          "Sif",
-          "Riwayat",
-          ...(u.repairs_enabled ? ["Servis"] : []),
-          "Katalog",
-          "Akun",
-        ]
-      : u.enabled
-        ? [
-            "Kasir",
-            "Sif",
-            "Riwayat",
-            ...(u.repairs_enabled ? ["Servis"] : []),
-            "Akun",
-          ]
-        : ["Akun"];
   return (
-    <div className="stack">
-      <div className="rail no-print">
-        <strong className="identity">
-          <Icon name={admin ? "Platform" : "Kasir"} />
-          <span>
-            {u.business || "Platform"}
-            <small>{u.name}</small>
-          </span>
-        </strong>
-        <nav aria-label="Menu utama">
-          {tabs.flatMap((t) => [
-            ...(t === "Dashboard" || t === "Kasir" && u.role !== "owner" || t === "Platform" ? [<small className="nav-group" key={"g-" + t}>{admin ? "PLATFORM" : "TRANSAKSI"}</small>] : []),
-            ...(t === "Katalog" ? [<small className="nav-group" key="g-usaha">PENGATURAN USAHA</small>] : []),
-            (
-            <button
-              key={t}
-              aria-current={t === page ? "page" : undefined}
-              data-menu={t}
-              onClick={() => {
-                go(t);
-                window.scrollTo(0, 0);
-              }}
-            >
-              <Icon name={t} />
-              {t}
-            </button>
-            ),
-          ])}
-        </nav>
-      </div>
-      <div className="page-title">
-        {["Kasir", "Platform", "Akun"].includes(page) && <h1>{page}</h1>}
-        {!admin && (
-          <small className="badge">
-            {u.enabled ? "Aktif hingga" : "Akses berakhir"}{" "}
-            {u.until && date(u.until)}
-          </small>
-        )}
-      </div>
+    <Shell u={u} page={page} go={go} connection={connection}>
       {page === "Platform" && <Admin />}
       {page === "Kasir" && <Terminal go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
       {page === "Riwayat" && <History u={u} />}
       {page === "Servis" && <Workshop u={u} />}
-      {page === "Dashboard" && <Reports />}
-      {page === "Katalog" && <Catalog />}
+      {(page === "Dashboard" || page==="Laporan") && <Reports />}
+      {(page === "Katalog" || page==="Stok") && <Catalog />}
       {page === "Akun" && <Account u={u} />}
-    </div>
+    </Shell>
   );
 }
 export function Recovery() {

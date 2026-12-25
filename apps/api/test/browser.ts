@@ -79,9 +79,10 @@ export async function serve() {
         await page.getByLabel("Username atau email").fill("satu");
         await page.getByLabel("Kata sandi", { exact: true }).fill(password);
         await click("Masuk");
+        await page.locator('[data-menu="Kasir"]').click();
         await page.getByText("Pesanan", { exact: true }).waitFor();
         await click("Mode gelap");
-        await click("Akun");
+        await click("Pengaturan");
         await click("Tab tengah");
         await click("Servis");
         await page
@@ -90,6 +91,7 @@ export async function serve() {
           .click();
         await page.locator(".paper svg").waitFor();
         await page.reload();
+        await page.locator('[data-menu="Kasir"]').click();
         await page.getByText("Pesanan", { exact: true }).waitFor();
         expect(await page.locator("html").getAttribute("data-layout")).toBe(
           "tabs",
@@ -101,6 +103,7 @@ export async function serve() {
           await navigator.serviceWorker.ready;
         });
         await page.reload();
+        await page.locator('[data-menu="Kasir"]').click();
         await page.getByText("Pesanan", { exact: true }).waitFor();
         const urls = await page.evaluate(async () =>
           Promise.all(

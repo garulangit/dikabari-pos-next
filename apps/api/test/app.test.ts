@@ -318,20 +318,25 @@ if (process.env.POS_TEST_BROWSER)
         });
       });
       await page.goto(env.WEB_ORIGIN);
+      await page.locator('[data-menu="Kasir"]').click();
       const click = (name: string) =>
         page.getByRole("button", { name, exact: true }).click();
       await page.getByText("Kopi", { exact: true }).click();
+      await click("Kombinasi");
       await page.getByLabel("Varian").selectOption("0");
       await click("Tambah ke pesanan");
+      await page.getByRole("button", {name:"Kurangi jumlah"}).click();
       await click("Tahan");
       await page.waitForTimeout(150);
       await page.reload();
+      await page.locator('[data-menu="Kasir"]').click();
       await page.getByText(/Tertahan/).click();
       await page.getByText(/Lanjut 1/).click();
       await click("Pas");
       await click("Bayar Rp12.000");
       await page.getByText(/belum pasti/).waitFor();
       await page.reload();
+      await page.locator('[data-menu="Kasir"]').click();
       await click("Cek status pembayaran");
       await page.locator(".paper").waitFor();
       expect(await page.locator(".paper").innerText()).toContain(
