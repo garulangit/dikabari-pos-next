@@ -24,4 +24,8 @@ lolos audit lead hanya diberikan sesudah review.
 ## Tampilan setelah rebuild
 
 Branch `ui/redesign-tema` menambahkan dua tata letak dan mode warna independen.
-Lihat [keputusan desain dan pemeriksaan UI](DESIGN.md). Review lead masih terbuka.
+Layar React mengikuti acuan Laravel pada revisi `19d8ecb`. Lihat
+[pemetaan per halaman dan batas verifikasi](UI-PORT-MAPPING.md) serta
+[keputusan tampilan](DESIGN.md). Pengujian lokal mencakup tiga lebar
+layar dan kedua mode warna. Review lead dan verifikasi perangkat fisik
+masih terbuka. Tidak ada perubahan status staging atau produksi.
