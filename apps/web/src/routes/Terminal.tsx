@@ -1,5 +1,4 @@
 import { Glyph } from "../lib/Glyph";
-import { Icon } from "../lib/Appearance";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
@@ -387,7 +386,7 @@ function Register({
                   : document.documentElement.requestFullscreen?.()
               }
             >
-              <Icon name="penuh" />
+              <Glyph name="maximize" />
               <span>Layar penuh</span>
             </button>
           </div>
@@ -407,15 +406,16 @@ function Register({
                 }}
                 key={x}
               >
-                <Icon
+                <Glyph
+                  size={16}
                   name={
                     x === "*"
-                      ? "favorit"
+                      ? "star"
                       : x === "+"
-                        ? "Dashboard"
+                        ? "chart-column"
                         : x
-                          ? "label"
-                          : "Platform"
+                          ? "tag"
+                          : "layout-grid"
                   }
                 />
                 {x === "*"
@@ -481,14 +481,14 @@ function Register({
                   localStorage.setItem(favKey, JSON.stringify(a));
                 }}
               >
-                <Icon name="favorit" />
+                <Glyph name="star" />
               </button>
             </article>
           ))}
         </div>
         {!filtered.length && (
           <section className="card empty">
-            <Icon name="Katalog" />
+            <Glyph name="package" />
             {data.products.length ? (
               "Produk tidak ditemukan. Coba kata kunci atau kategori lain."
             ) : u.role === "owner" ? (
@@ -511,7 +511,7 @@ function Register({
       <aside className="basket card" id="pesanan">
         <div className="row justify-between">
           <h2 className="row">
-            <Icon name="tas" />
+            <Glyph name="shopping-bag" />
             <span>Pesanan</span>
             <b className="badge">{count}</b>
           </h2>

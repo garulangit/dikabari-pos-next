@@ -1,6 +1,6 @@
 import { Glyph } from "../lib/Glyph";
 import { Shell } from "../lib/Shell";
-import { Layout, Icon } from "../lib/Appearance";
+import { Layout } from "../lib/Appearance";
 import { Challenge } from "../lib/Challenge";
 import { Configure, Workshop } from "./Workshop";
 import { Reports, Plan, Renewal } from "./Reports";
@@ -466,7 +466,7 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
                 location.replace("/login");
               }}
             >
-              <Icon name="Keluar" /> Keluar
+              <Glyph name="log-out" /> Keluar
             </Action>
           </section>
           <Form

@@ -973,7 +973,7 @@ main.internal {
 .topbar button,
 .brand-row button {
   border: 0;
-  min-width: 40px;
+  min-width: 44px;
   padding: 0;
   background: none;
   border-radius: 12px;
@@ -1070,6 +1070,7 @@ main.internal {
     border-bottom: var(--stroke);
   }
   [data-layout="tabs"] .sidebar nav {
+    position: relative;
     display: flex;
     flex-wrap: nowrap;
     justify-content: safe center;
@@ -1111,6 +1112,12 @@ main.internal {
   }
   [data-layout="tabs"] [data-menu="Laporan"] svg {
     color: var(--teal);
+  }
+  [data-layout="tabs"] [data-menu="Stok"] svg {
+    color: var(--orange);
+  }
+  [data-layout="tabs"] [data-menu="Akun"] svg {
+    color: var(--muted);
   }
   [data-layout="tabs"] [data-menu="Platform"] svg {
     color: var(--indigo);

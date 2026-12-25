@@ -70,6 +70,21 @@ export function Shell({
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [open]);
+  useEffect(() => {
+    const alignActive = () => {
+      if (document.documentElement.dataset.layout !== "tabs") return;
+      const active = document.querySelector<HTMLElement>(
+        ".sidebar [aria-current]",
+      );
+      const nav = active?.parentElement;
+      if (active && nav)
+        nav.scrollLeft =
+          active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    };
+    alignActive();
+    window.addEventListener("resize", alignActive);
+    return () => window.removeEventListener("resize", alignActive);
+  }, [page]);
   const navigate = (id: string) => {
     go(id);
     toggle(false);

@@ -54,7 +54,7 @@ export function Install() {
               <h2 id="install-title">Pasang DIKABARI POS</h2>
               <section>
                 <h3 className="row">
-                  <Glyph name="phone" size={16} /> iPhone dan iPad
+                  <Glyph name="share" size={16} /> iPhone dan iPad
                 </h3>
                 <p>
                   Buka halaman ini di Safari. Ketuk <strong>Bagikan</strong>,
