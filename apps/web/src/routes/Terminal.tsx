@@ -518,6 +518,7 @@ function Register({
             onChange={(e) => change({ discount: +e.target.value })}
           />
           <select
+            aria-label="Jenis pesanan"
             value={active.order_type}
             onChange={(e) =>
               change({ order_type: e.target.value as Cart["order_type"] })

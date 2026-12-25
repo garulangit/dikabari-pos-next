@@ -20,3 +20,8 @@ Lihat [bukti dan batas pengujian](AUDIT-LOG.md) dan [prosedur staging](STAGING.m
 Fase 1 menggunakan emulator Hyperdrive untuk pengujian akhir. Koneksi ke
 Supabase staging dan pemeriksaan perangkat fisik menunggu lead. Penanda
 lolos audit lead hanya diberikan sesudah review.
+
+## Tampilan setelah rebuild
+
+Branch `ui/redesign-tema` menambahkan dua tata letak dan mode warna independen.
+Lihat [keputusan desain dan pemeriksaan UI](DESIGN.md). Review lead masih terbuka.

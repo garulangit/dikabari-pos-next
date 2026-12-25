@@ -223,7 +223,11 @@ export function Receipt({
         {lines}
       </article>
       <div className="row">
-        <select value={width} onChange={(e) => set(+e.target.value)}>
+        <select
+          aria-label="Lebar struk"
+          value={width}
+          onChange={(e) => set(+e.target.value)}
+        >
           <option value={58}>58 mm</option>
           <option value={80}>80 mm</option>
         </select>
@@ -272,7 +276,7 @@ export function History({ u }: { u: s.User }) {
               refresh();
             }}
           >
-            <select name="type">
+            <select aria-label="Jenis koreksi transaksi" name="type">
               <option value="refunded">Pengembalian</option>
               <option value="cancelled">Pembatalan</option>
             </select>
@@ -291,12 +295,14 @@ export function History({ u }: { u: s.User }) {
       <h1>Riwayat transaksi</h1>
       <div className="row">
         <input
+          aria-label="Nomor struk"
           placeholder="Nomor struk"
           onChange={(e) =>
             set({ ...filter, q: e.target.value, before: undefined })
           }
         />
         <input
+          aria-label="Tanggal transaksi"
           type="date"
           onChange={(e) =>
             set({
@@ -307,6 +313,7 @@ export function History({ u }: { u: s.User }) {
           }
         />
         <select
+          aria-label="Metode pembayaran"
           onChange={(e) =>
             set({
               ...filter,

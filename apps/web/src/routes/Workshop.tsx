@@ -303,10 +303,14 @@ export function Workshop({ u }: { u: s.User }) {
       <div className="row">
         <input
           className="grow"
+          aria-label="Cari tiket"
           placeholder="Tiket, perangkat, pelanggan, teknisi"
           onChange={(e) => search(e.target.value)}
         />
-        <select onChange={(e) => set(e.target.value)}>
+        <select
+          aria-label="Status servis"
+          onChange={(e) => set(e.target.value)}
+        >
           <option value="">Semua status</option>
           {Object.entries(s.stages).map(([k, v]) => (
             <option key={k} value={k}>

@@ -58,7 +58,11 @@ export function Mode() {
   return (
     <button
       aria-label={"Mode " + next}
-      onClick={() => set((localStorage.theme = dark ? "light" : "dark"))}
+      onClick={() => {
+        const preference = dark ? "light" : "dark";
+        localStorage.theme = preference;
+        set(preference);
+      }}
     >
       <Icon name={next} />
     </button>
@@ -74,13 +78,11 @@ export function Layout() {
           <button
             key={key}
             aria-pressed={layout === key}
-            onClick={() =>
-              set(
-                (document.documentElement.dataset.layout =
-                  localStorage.posLayout =
-                    key),
-              )
-            }
+            onClick={() => {
+              localStorage.posLayout = key;
+              document.documentElement.dataset.layout = key;
+              set(key);
+            }}
           >
             <span aria-hidden="true" className={"mini " + key}>
               <i />

@@ -238,7 +238,7 @@ function Stock({ p, done }: { p: Product; done: () => void }) {
           done();
         }}
       >
-        <select name="type">
+        <select aria-label="Jenis perubahan stok" name="type">
           <option value="restock">Barang masuk</option>
           <option value="adjustment">Koreksi ke saldo baru</option>
         </select>
@@ -290,11 +290,15 @@ export function Catalog() {
       <div className="row">
         <input
           className="grow"
+          aria-label="Cari produk"
           placeholder="Nama, kategori, SKU, kode batang"
           value={q}
           onChange={(e) => search(e.target.value)}
         />
-        <select onChange={(e) => choose(e.target.value)}>
+        <select
+          aria-label="Status produk"
+          onChange={(e) => choose(e.target.value)}
+        >
           <option value="">Semua item</option>
           <option value="low">Stok menipis</option>
           <option value="archive">Arsip</option>
