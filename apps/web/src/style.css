@@ -997,3 +997,5 @@ input[type="checkbox"]:checked:before {
 .cart-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:.45rem;padding:0 .35rem;border-radius:99px;background:var(--accent);color:var(--panel);font-size:.8rem}
 button:active{transform:scale(.97)}
 .receipt-pop{max-width:520px;margin:2rem auto;background:var(--panel);border:var(--stroke);border-radius:20px;padding:1rem;box-shadow:var(--shadow)}
+[data-layout="side"] header{margin-left:calc(-1 * var(--rail));padding-left:1rem}
+@media screen and (max-width:1049px){[data-layout="side"] header{margin-left:-68px}}
