@@ -86,17 +86,31 @@ export function Shell({
     return () => window.removeEventListener("resize", alignActive);
   }, [page]);
   useEffect(() => {
-    let x0 = 0, y0 = 0;
-    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+    let x0 = 0, y0 = 0, drag = false;
+    const root = document.documentElement;
+    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; drag = x0 < 260; };
+    const move = (e: TouchEvent) => {
+      if (!drag) return;
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if (Math.abs(dy) > Math.abs(dx) + 30) return;
+      const base = root.dataset.open === "true" ? 260 : 72;
+      const w = Math.max(72, Math.min(260, base + dx));
+      root.style.setProperty("--sidebar-w", w + "px");
+      root.dataset.dragging = "true";
+    };
     const end = (e: TouchEvent) => {
-      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-      if (Math.abs(dx) < 60 || Math.abs(dy) > 60) return;
-      if (dx > 0 && x0 < 40) toggle(true);
-      if (dx < 0) toggle(false);
+      if (!drag) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const base = root.dataset.open === "true" ? 260 : 72;
+      toggle(base + dx > 166);
+      root.style.removeProperty("--sidebar-w");
+      delete root.dataset.dragging;
+      drag = false;
     };
     window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchmove", move, { passive: true });
     window.addEventListener("touchend", end, { passive: true });
-    return () => { window.removeEventListener("touchstart", start); window.removeEventListener("touchend", end); };
+    return () => { window.removeEventListener("touchstart", start); window.removeEventListener("touchmove", move); window.removeEventListener("touchend", end); };
   }, []);
   const navigate = (id: string) => {
     go(id);
@@ -110,7 +124,7 @@ export function Shell({
         ? "Memeriksa…"
         : "Terhubung";
   return (
-    <div className="workspace" data-open={open} data-page={page}>
+    <div className="workspace" data-open={open} data-page={page} ref={(el) => { document.documentElement.dataset.open = String(open); void el; }}>
       {open && (
         <button
           className="scrim no-print"
