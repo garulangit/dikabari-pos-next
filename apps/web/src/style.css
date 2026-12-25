@@ -2964,3 +2964,4 @@ footer{margin-top:2.5rem;padding:1.4rem 1.6rem;border-top:var(--stroke);display:
 footer>div:first-child{font-weight:500}
 footer a{color:var(--muted);text-decoration:none}
 footer a:hover{color:var(--accent)}
+[data-theme="dark"] .brand img,[data-theme="dark"] img[src="/favicon.svg"]{filter:drop-shadow(0 0 0 transparent) brightness(1.18) saturate(1.1);border-radius:9px;box-shadow:0 0 0 1px rgba(187,247,109,.35),0 0 14px rgba(0,120,85,.55)}
