@@ -79,7 +79,7 @@ function App() {
           <Login plan={info} />
         )}
       </main>
-      <footer className="row justify-between">
+      <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.0.0</div>
         {!landing && info}
         <Install />
         {!landing && (
