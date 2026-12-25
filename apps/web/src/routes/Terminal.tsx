@@ -269,7 +269,7 @@ function Register({
       lock(false);
     }
   }
-  if (r) return <Receipt r={r} u={u} done={() => show(undefined)} />;
+  if (r) return (<div className="fixed inset-0 overlay z-40 overflow-auto p-4" role="dialog" aria-modal="true" aria-label="Nota pembayaran"><div className="receipt-pop"><Receipt r={r} u={u} done={() => show(undefined)} /></div></div>);
   if (pending)
     return (
       <section className="card">
@@ -379,7 +379,7 @@ function Register({
         </div>
         <div className={"shelf " + (mode === "Daftar" ? "list" : "")}>
           {filtered.slice(0, limit).map((x) => (
-            <article key={x.id}>
+            <article key={x.id} className={active.items.some((i) => i.product_id === x.id) ? "in-cart" : ""}>
               <button onClick={() => pick(x)}>
                 {mode === "Foto" ? (
                   x.image ? (
@@ -397,7 +397,7 @@ function Register({
                 ) : (
                   <div className="h-12" />
                 )}
-                <span>{x.name}</span>
+                <span>{x.name}{active.items.filter((i) => i.product_id === x.id).reduce((n, i) => n + i.quantity, 0) > 0 && <b className="cart-badge">{active.items.filter((i) => i.product_id === x.id).reduce((n, i) => n + i.quantity, 0)}</b>}</span>
                 <span className="accent">{rp(x.price)}</span>
                 {x.track_stock && (
                   <span className="muted">Stok {x.stock - x.held}</span>

@@ -987,3 +987,13 @@ input[type="checkbox"]:checked:before {
 .catalog-list article.card{border:0;border-bottom:var(--stroke);border-radius:0;grid-template-columns:minmax(220px,2fr) 1fr 1fr auto;align-items:center;padding:.9rem 1.1rem}
 .catalog-list article.card:last-child{border-bottom:0}
 @media(max-width:800px){.catalog-list article.card{grid-template-columns:1fr auto}}
+
+/* Default mirip repo PHP lama + efek pencet + nota popup */
+[data-layout="side"] header{border-bottom:0;background:transparent}
+[data-layout="side"] .rail{background:var(--panel)}
+.shelf article{transition:transform .08s ease,border-color .15s ease,background .15s ease;border:2px solid transparent;border-radius:16px}
+.shelf article:active{transform:scale(.96)}
+.shelf article.in-cart{border-color:var(--accent);background:var(--mint)}
+.cart-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:.45rem;padding:0 .35rem;border-radius:99px;background:var(--accent);color:var(--panel);font-size:.8rem}
+button:active{transform:scale(.97)}
+.receipt-pop{max-width:520px;margin:2rem auto;background:var(--panel);border:var(--stroke);border-radius:20px;padding:1rem;box-shadow:var(--shadow)}
