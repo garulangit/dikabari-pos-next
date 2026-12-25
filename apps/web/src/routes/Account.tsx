@@ -106,7 +106,18 @@ export function Admin() {
   return (
     <div className="stack platform">
       <Plan />
-      <Form title="Kirim notifikasi ke semua usaha" submit="Kirim notifikasi" onSave={async (f) => { await call(s.notify, { title: f.title, body: f.body || "", merchant_id: null }); return "Notifikasi terkirim."; }}>
+      <Form
+        title="Kirim notifikasi ke semua usaha"
+        submit="Kirim notifikasi"
+        onSave={async (f) => {
+          await call(s.notify, {
+            title: f.title,
+            body: f.body || "",
+            merchant_id: null,
+          });
+          return "Notifikasi terkirim.";
+        }}
+      >
         <Field name="title" label="Judul" />
         <Field name="body" label="Isi pesan" required={false} />
       </Form>
@@ -276,13 +287,25 @@ export function Account({ u }: { u: s.User }) {
     <>
       <Layout />
       <div className="tiles">
-      <section className="card">
-        <h2>{u.name}</h2>
-        <p className="muted">{u.business || "Platform"} · {u.role === "owner" ? "Pemilik" : u.role === "cashier" ? "Kasir" : "Superadmin"}</p>
-        <Action run={async () => { await call(s.logout, {}); location.replace("/login"); }}>
-          <Icon name="Keluar" /> Keluar
-        </Action>
-      </section>
+        <section className="card">
+          <h2>{u.name}</h2>
+          <p className="muted">
+            {u.business || "Platform"} ·{" "}
+            {u.role === "owner"
+              ? "Pemilik"
+              : u.role === "cashier"
+                ? "Kasir"
+                : "Superadmin"}
+          </p>
+          <Action
+            run={async () => {
+              await call(s.logout, {});
+              location.replace("/login");
+            }}
+          >
+            <Icon name="Keluar" /> Keluar
+          </Action>
+        </section>
         <Form
           title="Ganti kata sandi"
           onSave={async ({ current, password }) => {
@@ -308,20 +331,34 @@ export function Account({ u }: { u: s.User }) {
     </>
   );
 }
-export function Workspace({ u,connection }: { u: s.User; connection:string }) {
+export function Workspace({
+  u,
+  connection,
+}: {
+  u: s.User;
+  connection: string;
+}) {
   const admin = u.role === "superadmin";
   const [page, go] = useState(
-    admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun",
+    admin
+      ? "Platform"
+      : u.enabled && u.role === "owner"
+        ? "Dashboard"
+        : u.enabled
+          ? "Kasir"
+          : "Akun",
   );
   return (
     <Shell u={u} page={page} go={go} connection={connection}>
       {page === "Platform" && <Admin />}
       {page === "Kasir" && <Terminal go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
-      {page === "Riwayat" && <History u={u} />}
+      {page === "Riwayat" && <History go={go} u={u} />}
       {page === "Servis" && <Workshop u={u} />}
-      {(page === "Dashboard" || page==="Laporan") && <Reports dashboard={page==="Dashboard"} go={go} />}
-      {(page === "Katalog" || page==="Stok") && <Catalog />}
+      {(page === "Dashboard" || page === "Laporan") && (
+        <Reports dashboard={page === "Dashboard"} go={go} />
+      )}
+      {(page === "Katalog" || page === "Stok") && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </Shell>
   );

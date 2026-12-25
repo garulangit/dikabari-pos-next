@@ -8,7 +8,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Instalasi | components/{pwa-install,pwa-update} | lib/Install | Instalasi tersedia, pemberitahuan pembaruan tidak setara |
 | Dashboard | reports/{dashboard,header,best} | routes/Reports | Terporting · dashboard · tren mengikuti data yang tersedia |
 | Kasir | sales/{pos,cart,options,held,payment} | routes/Terminal | Terporting · kasir + cart + pay · pilihan tetap dari Kombinasi |
-| Transaksi | sales/{index,table,show} | routes/Sales | Antre |
+| Transaksi | sales/{index,table,show} | routes/Sales | Terporting · sales + receipt · filter langsung seperti rebuild |
 | Sif | shifts/{index,open,show} | routes/Sales | Antre |
 | Produk | products/{index,form,options,photo} | routes/Catalog | Antre |
 | Stok | inventory/{index,show,history} | routes/Catalog | Antre |

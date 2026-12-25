@@ -1,3 +1,4 @@
+import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { base, call, encode, rp, date } from "../lib/api";
@@ -247,7 +248,7 @@ export function Receipt({
     </div>
   );
 }
-export function History({ u }: { u: s.User }) {
+export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
   const [filter, set] = useState<s.z.input<typeof s.history.input>>({ q: "" }),
     [r, show] = useState<s.Receipt>();
   const { data, error, refresh } = useLoad(
@@ -258,94 +259,172 @@ export function History({ u }: { u: s.User }) {
   const h = shifts.data?.find((h) => !h.closed_at && h.user_id === u.id);
   if (r)
     return (
-      <>
-        <Receipt r={r} u={u} done={() => show(undefined)} />
-        {u.role === "owner" && h && r.status === "completed" && (
-          <Form
-            title="Koreksi penuh"
-            submit="Catat koreksi"
-            onSave={async (f) => {
-              await call(s.reverse, {
-                id: r.id,
-                shift_id: h.id,
-                status: f.type === "refunded" ? "refunded" : "cancelled",
-                reason: f.reason,
-                returned: true,
-              });
-              show(undefined);
-              refresh();
-            }}
-          >
-            <select aria-label="Jenis koreksi transaksi" name="type">
-              <option value="refunded">Pengembalian</option>
-              <option value="cancelled">Pembatalan</option>
-            </select>
-            <Field name="reason" label="Alasan" />
-            <Field
-              label="Dana sudah dikembalikan penuh"
-              type="checkbox"
-              required
-            />
-          </Form>
-        )}
-      </>
+      <div className="detail-grid">
+        <section className="stack">
+          <button className="link" onClick={() => show(undefined)}>
+            <Glyph name="arrow-left" />
+            Semua transaksi
+          </button>
+          <div className="card">
+            <h2>
+              {r.status === "completed"
+                ? "Pembayaran berhasil"
+                : r.status === "cancelled"
+                  ? "Dibatalkan"
+                  : "Dikembalikan"}
+            </h2>
+            <b>{r.number}</b>
+            <small>
+              {date(r.created_at)} · {r.cashier_name}
+            </small>
+            <div className="row justify-between">
+              Total <strong>{rp(r.total)}</strong>
+            </div>
+            <p>
+              {r.payment_method === "cash" ? "Tunai" : "QRIS"} ·{" "}
+              {r.order_type === "takeaway" ? "Bungkus" : "Di tempat"}
+            </p>
+          </div>
+          {u.role === "owner" && h && r.status === "completed" && (
+            <Form
+              title="Koreksi penuh"
+              submit="Catat koreksi"
+              onSave={async (f) => {
+                await call(s.reverse, {
+                  id: r.id,
+                  shift_id: h.id,
+                  status: f.type === "refunded" ? "refunded" : "cancelled",
+                  reason: f.reason,
+                  returned: true,
+                });
+                show(undefined);
+                refresh();
+              }}
+            >
+              <select aria-label="Jenis koreksi transaksi" name="type">
+                <option value="refunded">Pengembalian</option>
+                <option value="cancelled">Pembatalan</option>
+              </select>
+              <Field name="reason" label="Alasan" />
+              <Field
+                label="Dana sudah dikembalikan penuh"
+                type="checkbox"
+                required
+              />
+            </Form>
+          )}
+        </section>
+        <section className="card">
+          <h2>Struk</h2>
+          <Receipt r={r} u={u} done={() => show(undefined)} />
+        </section>
+      </div>
     );
   return (
     <>
-      <h1>Riwayat transaksi</h1>
-      <div className="row">
-        <input
-          aria-label="Nomor struk"
-          placeholder="Nomor struk"
-          onChange={(e) =>
-            set({ ...filter, q: e.target.value, before: undefined })
-          }
-        />
-        <input
-          aria-label="Tanggal transaksi"
-          type="date"
-          onChange={(e) =>
-            set({
-              ...filter,
-              day: e.target.value || undefined,
-              before: undefined,
-            })
-          }
-        />
-        <select
-          aria-label="Metode pembayaran"
-          onChange={(e) =>
-            set({
-              ...filter,
-              method: (e.target.value || undefined) as typeof filter.method,
-              before: undefined,
-            })
-          }
-        >
-          <option value="">Semua metode</option>
-          <option value="cash">Tunai</option>
-          <option value="qris">QRIS</option>
-        </select>
+      <div className="row justify-between">
+        <h1>Riwayat transaksi</h1>
+        <button className="primary" onClick={() => go("Kasir")}>
+          <Glyph name="plus" size={16} />
+          Transaksi baru
+        </button>
       </div>
-      {error}
-      {data?.map((a) => (
-        <article key={a.id} className="row justify-between">
-          <span>
-            {date(a.created_at)} · {a.number} · {a.cashier_name} ·{" "}
-            {a.payment_method === "cash" ? "Tunai" : "QRIS"} /{" "}
-            <span className="badge">
-              {a.status === "completed"
-                ? "Lunas"
-                : a.status === "cancelled"
-                  ? "Dibatalkan"
-                  : "Dikembalikan"}
-            </span>
-          </span>
-          <Action run={async () => show(await call(s.readSale, { id: a.id }))}>
-            {rp(a.total)} · Struk
-          </Action>
-        </article>
-      ))}
+      <section className="card ledger">
+        <div className="filters">
+          <label>
+            Nomor transaksi
+            <input
+              aria-label="Nomor struk"
+              placeholder="Cari nomor"
+              onChange={(e) =>
+                set({ ...filter, q: e.target.value, before: undefined })
+              }
+            />
+          </label>
+          <label>
+            Tanggal
+            <input
+              aria-label="Tanggal transaksi"
+              type="date"
+              onChange={(e) =>
+                set({
+                  ...filter,
+                  day: e.target.value || undefined,
+                  before: undefined,
+                })
+              }
+            />
+          </label>
+          <label>
+            Pembayaran
+            <select
+              aria-label="Metode pembayaran"
+              onChange={(e) =>
+                set({
+                  ...filter,
+                  method: (e.target.value || undefined) as typeof filter.method,
+                  before: undefined,
+                })
+              }
+            >
+              <option value="">Semua metode</option>
+              <option value="cash">Tunai</option>
+              <option value="qris">QRIS</option>
+            </select>
+          </label>
+        </div>
+        {error}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaksi</th>
+                <th>Kasir</th>
+                <th>Metode</th>
+                <th>Status</th>
+                <th>Nilai awal</th>
+                <th aria-label="Detail" />
+              </tr>
+            </thead>
+            <tbody>
+              {data?.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <b>{a.number}</b>
+                    <small>{date(a.created_at)}</small>
+                  </td>
+                  <td>{a.cashier_name}</td>
+                  <td>{a.payment_method === "cash" ? "Tunai" : "QRIS"}</td>
+                  <td>
+                    <span className="badge" data-status={a.status}>
+                      {a.status === "completed"
+                        ? "Selesai"
+                        : a.status === "cancelled"
+                          ? "Dibatalkan"
+                          : "Dikembalikan"}
+                    </span>
+                  </td>
+                  <td>
+                    <strong>{rp(a.total)}</strong>
+                  </td>
+                  <td>
+                    <Action
+                      run={async () =>
+                        show(await call(s.readSale, { id: a.id }))
+                      }
+                    >
+                      Struk <Glyph name="chevron-right" size={16} />
+                    </Action>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data && !data.length && (
+          <p className="empty-state">Belum ada transaksi yang sesuai.</p>
+        )}
+      </section>
       {data?.length === 100 && (
         <button onClick={() => set({ ...filter, before: data.at(-1)?.id })}>
           Lebih lama
