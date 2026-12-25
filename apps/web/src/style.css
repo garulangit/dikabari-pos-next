@@ -2055,3 +2055,138 @@ main.internal {
     padding-inline: 8px;
   }
 }
+.ticket-groups {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.ticket-groups button {
+  display: grid;
+  justify-content: stretch;
+  gap: 8px;
+  text-align: left;
+  color: var(--muted);
+  padding: 16px;
+  border: var(--stroke);
+  border-radius: var(--radius);
+}
+.ticket-groups strong {
+  font-size: 24px;
+  color: var(--ink);
+}
+.ticket-groups svg {
+  color: var(--accent);
+  background: var(--mint);
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.ticket-groups button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+.ticket-list.card {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.ticket-list .row {
+  padding: 16px;
+}
+.ticket-list .row select {
+  flex: 1 1 150px;
+}
+.ticket-list .row input {
+  flex: 2 1 280px;
+}
+.ticket-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+  gap: 12px;
+  text-align: left;
+  border: none;
+  border-top: var(--stroke);
+  border-radius: 0;
+  padding: 16px;
+}
+.ticket-list button:hover {
+  background: var(--bg);
+}
+.repair-grid,
+.repair-fields {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+.repair-fields {
+  gap: 16px;
+}
+form:has(> .repair-grid) {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+form:has(> .repair-grid) > button {
+  width: min(100%, 23rem);
+  justify-self: end;
+}
+[data-page="Servis"] .content > button {
+  justify-self: start;
+}
+@media (min-width: 1280px) {
+  .repair-grid {
+    grid-template-columns: minmax(0, 1fr) 23rem;
+  }
+}
+@media (min-width: 640px) {
+  .repair-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1079px) {
+  .ticket-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .ticket-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ticket-groups button {
+    padding: 12px;
+  }
+  .ticket-list button {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .ticket-list button > svg {
+    display: none;
+  }
+}
+.customer-directory details {
+  border-top: var(--stroke);
+  padding-top: 12px;
+}
+.customer-directory summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.ticket-groups button:first-child svg {
+  color: var(--blue);
+}
+.ticket-groups button:nth-child(2) svg {
+  color: var(--indigo);
+}
+.ticket-groups button:nth-child(3) svg {
+  color: var(--orange);
+}
+.ticket-groups button:last-child svg {
+  color: var(--muted);
+}
+.ticket-groups button svg {
+  background: color-mix(in srgb, currentColor 9%, var(--panel));
+}

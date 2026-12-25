@@ -14,8 +14,8 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Stok | inventory/{index,show,history} | routes/Catalog | Terporting · stock + mutasi · tanpa riwayat global |
 | Laporan | reports/{index,header,best}, sales/table | routes/Reports | Terporting · reports · hanya nilai agregat yang disediakan rebuild |
 | Pengaturan | settings/{index,business,cashiers,security,repairs,audit,plan} | routes/{Account,Sales,Workshop}, lib/Appearance | Terporting · settings + staff + plan + service-settings + audit + security + appearance · status akses terbatas pada enabled dan until |
-| Servis | repairs/{index,badge,create,customer,show,quote,payments,payment-method,receipt} | routes/Workshop | Antre |
-| Pelanggan | repairs/customers | routes/Workshop | Data pelanggan pada tiket, tanpa direktori terpisah |
+| Servis | repairs/{index,badge,create,customer,show,quote,payments,payment-method,receipt} | routes/Workshop | Terporting · service + intake + detail · tanpa hitung terlambat atau pendapatan servis, lima grup tiket lokal |
+| Pelanggan | repairs/customers | routes/Workshop | Terporting · customers · riwayat dibatasi pada tiket yang dimuat |
 | Pelacakan | tracking/{layout,index,show,approval,decision} | routes/Portal | Antre |
 | Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Antre |
 | Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Antre |

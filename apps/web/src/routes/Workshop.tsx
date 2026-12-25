@@ -1,3 +1,4 @@
+import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import * as s from "@pos/shared";
@@ -173,7 +174,7 @@ function Intake({
     [existing, set] = useState("");
   return (
     <Form
-      title="Penerimaan perangkat"
+      title="Terima servis"
       submit="Terbitkan tiket"
       onSave={async (f, form) => {
         const { id } = await call(s.intake, {
@@ -199,60 +200,99 @@ function Intake({
         open(id);
       }}
     >
-      <label>
-        Pelanggan
-        <select value={existing} onChange={(e) => set(e.target.value)}>
-          <option value="">Baru</option>
-          {b.customers.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name} · {x.phone}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!existing && <Customer />}
-      <Field label="Perangkat" name="device" list="categories" />
-      <datalist id="categories">
-        {c.repair_categories.map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </datalist>
-      <Field label="Keluhan" name="complaint" />
-      {Object.entries({
-        brand: "Merek",
-        model: "Model",
-        serial: "Nomor seri",
-        condition: "Kondisi",
-        accessories: "Kelengkapan",
-      }).map(([k, v]) => (
-        <Field key={k} label={v} name={k} required={false} />
-      ))}
-      {c.repair_fields.map((x, i) => (
-        <Field key={x} label={x} name={"extra" + i} required={false} />
-      ))}
-      <Field
-        label="Foto penerimaan privat"
-        name="photo"
-        type="file"
-        required={false}
-      />
-      <Field
-        label="Garansi (hari)"
-        type="number"
-        name="warranty"
-        defaultValue={c.repair_warranty_days}
-      />
-      <Field label="Prioritas" type="checkbox" name="priority" />
-      <Notes b={b} />
+      <div className="repair-grid">
+        <div className="stack">
+          <section className="card">
+            <h2 className="row">
+              <Glyph name="user-round" />
+              Pelanggan
+            </h2>
+            <label>
+              Pilih pelanggan
+              <select value={existing} onChange={(e) => set(e.target.value)}>
+                <option value="">Baru</option>
+                {b.customers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} · {x.phone}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!existing && <Customer />}
+          </section>
+          <section className="card">
+            <h2 className="row">
+              <Glyph name="package" /> Barang yang diterima
+            </h2>
+            <div className="repair-fields">
+              <Field label="Perangkat" name="device" list="categories" />
+              <datalist id="categories">
+                {c.repair_categories.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </datalist>
+              <Field label="Keluhan" name="complaint" />
+              {Object.entries({
+                brand: "Merek",
+                model: "Model",
+                serial: "Nomor seri",
+                condition: "Kondisi",
+                accessories: "Kelengkapan",
+              }).map(([k, v]) => (
+                <Field key={k} label={v} name={k} required={false} />
+              ))}
+              {c.repair_fields.map((x, i) => (
+                <Field key={x} label={x} name={"extra" + i} required={false} />
+              ))}
+            </div>
+            <Field
+              label="Foto penerimaan privat"
+              name="photo"
+              type="file"
+              required={false}
+            />
+          </section>
+        </div>
+        <aside className="card">
+          <h2 className="row">
+            <Glyph name="file-text" />
+            Rencana servis
+          </h2>
+          <Notes b={b} />
+          <Field
+            label="Garansi (hari)"
+            type="number"
+            name="warranty"
+            defaultValue={c.repair_warranty_days}
+          />
+          <Field label="Prioritas" type="checkbox" name="priority" />
+        </aside>
+      </div>
     </Form>
   );
 }
+// Group the loaded tickets using RepairController's labels. No revenue or due-date estimates.
+const ticketGroups = [
+  ["Antrean", "clock-3", ["received", "queued"]],
+  [
+    "Dikerjakan",
+    "wrench",
+    ["inspecting", "waiting_parts", "repairing", "testing"],
+  ],
+  ["Penawaran", "file-text", ["approval", "rejected"]],
+  ["Siap diambil", "package-check", ["ready"]],
+  ["Selesai", "circle-check", ["completed"]],
+] as const;
 export function Workshop({ u }: { u: s.User }) {
   const config = useLoad(() => call(s.repairConfig, {})),
     { data: b, error, refresh } = useLoad(() => call(s.workshop, {}));
   const [selected, open] = useState<number>(),
     [query, search] = useState(""),
-    [status, set] = useState("");
+    [status, set] = useState(""),
+    [group, setGroup] = useState<readonly string[]>([]),
+    [technician, filterTech] = useState(""),
+    [keyword, findCustomer] = useState(""),
+    [customers, showCustomers] = useState(false);
   const c = config.data;
   if (!b || !c) return <p>{error || config.error || "Memuat servis…"}</p>;
   const t = b.tickets.find((x) => x.id === selected);
@@ -266,7 +306,7 @@ export function Workshop({ u }: { u: s.User }) {
             refresh();
           }}
         >
-          ← Antrean
+          ← Daftar servis
         </button>
         {selected === 0 ? (
           <Intake
@@ -288,67 +328,215 @@ export function Workshop({ u }: { u: s.User }) {
         )}
       </>
     );
+  if (customers)
+    return (
+      <>
+        <button
+          className="justify-self-start"
+          onClick={() => showCustomers(false)}
+        >
+          ← Daftar servis
+        </button>
+        <div className="row justify-between">
+          <h1>Pelanggan servis</h1>
+          <button className="primary" onClick={() => open(0)}>
+            <Glyph name="plus" />
+            Pelanggan baru
+          </button>
+        </div>
+        <div className="card customer-directory">
+          <input
+            type="search"
+            placeholder="Nama atau nomor WhatsApp"
+            aria-label="Nama atau nomor WhatsApp"
+            value={keyword}
+            onChange={(e) => findCustomer(e.target.value)}
+          />
+          {b.customers
+            .filter((r) =>
+              (r.name + " " + r.phone)
+                .toLowerCase()
+                .includes(keyword.toLowerCase()),
+            )
+            .map((r) => (
+              <details key={r.id}>
+                <summary>
+                  <span className="avatar">
+                    {r.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="grow">
+                    {r.name}
+                    <small className="block">{r.phone}</small>
+                  </span>
+                  <span className="accent">Riwayat</span>
+                </summary>
+                <div className="row my-3">
+                  {b.tickets
+                    .filter((t) => t.customer_id === r.id)
+                    .map((t) => (
+                      <button key={t.id} onClick={() => open(t.id)}>
+                        {t.number} · {t.device}
+                      </button>
+                    ))}
+                </div>
+                <Form
+                  onSave={async (f) => {
+                    await call(s.updateCustomer, {
+                      id: r.id,
+                      name: f.name,
+                      phone: f.phone,
+                      address: f.address,
+                    });
+                    refresh();
+                  }}
+                >
+                  <Customer r={r} />
+                </Form>
+              </details>
+            ))}
+        </div>
+      </>
+    );
+  const filtered = b.tickets.filter((x) => {
+    const r = b.customers.find((y) => y.id === x.customer_id),
+      tech = b.techs.find((y) => y.id === x.technician_id);
+    return (
+      (!group.length || group.includes(x.status)) &&
+      (!status || x.status === status) &&
+      (!technician || technician === String(x.technician_id)) &&
+      [x.number, x.device, r?.name, r?.phone, tech?.name]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase())
+    );
+  });
   return (
     <>
       <div className="row">
-        <h1 className="mr-auto">
-          Servis ·{" "}
-          {b.tickets.filter((t) => !s.terminalStates.includes(t.status)).length}{" "}
-          aktif
-        </h1>
+        <div className="mr-auto">
+          <h1>Ringkasan servis</h1>
+          {c.repair_slug && (
+            <a
+              className="font-semibold"
+              target="_blank"
+              rel="noreferrer"
+              href={"/cek/" + c.repair_slug}
+            >
+              Halaman pelacakan pelanggan ↗
+            </a>
+          )}
+        </div>
+        <button onClick={() => showCustomers(true)}>
+          <Glyph name="users" size={16} />
+          Pelanggan
+        </button>
         <button className="primary" onClick={() => open(0)}>
-          + Terima barang
+          <Glyph name="plus" size={16} /> Terima servis
         </button>
       </div>
-      <div className="row">
-        <input
-          className="grow"
-          aria-label="Cari tiket"
-          placeholder="Tiket, perangkat, pelanggan, teknisi"
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Status servis"
-          onChange={(e) => set(e.target.value)}
-        >
-          <option value="">Semua status</option>
-          {Object.entries(s.stages).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
+      <div className="ticket-groups">
+        {ticketGroups.map(([name, icon, states]) => (
+          <button
+            key={name}
+            aria-pressed={states === group}
+            onClick={() => setGroup(states === group ? [] : states)}
+          >
+            <span className="row justify-between">
+              <strong>
+                {
+                  b.tickets.filter((x) => states.some((v) => v === x.status))
+                    .length
+                }
+              </strong>
+              <Glyph name={icon} />
+            </span>
+            {name}
+          </button>
+        ))}
       </div>
-      <div className="tiles">
-        {b.tickets.map((x) => {
+      <div className="row">
+        <h2 className="mr-auto">
+          {ticketGroups.find((x) => x[2] === group)?.[0] || "Semua tiket"}{" "}
+          <span className="badge">{filtered.length}</span>
+        </h2>
+        <button
+          onClick={() => {
+            setGroup([]);
+            set("");
+            filterTech("");
+            search("");
+          }}
+        >
+          Semua tiket
+        </button>
+      </div>
+      <section className="ticket-list card">
+        <div className="row">
+          <input
+            value={query}
+            className="grow"
+            aria-label="Cari tiket"
+            placeholder="No. tiket, pelanggan, barang, teknisi…"
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            value={status}
+            aria-label="Status servis"
+            onChange={(e) => set(e.target.value)}
+          >
+            <option value="">Semua status</option>
+            {Object.entries(s.stages).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          <select
+            value={technician}
+            onChange={(e) => filterTech(e.target.value)}
+            aria-label="Teknisi"
+          >
+            <option value="">Semua teknisi</option>
+            {b.techs.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {!filtered.length && (
+          <p className="p-4 muted">Tidak ada tiket yang sesuai.</p>
+        )}
+        {filtered.map((x) => {
           const r = b.customers.find((y) => y.id === x.customer_id),
             tech = b.techs.find((y) => y.id === x.technician_id);
           return (
-            (!status || x.status === status) &&
-            [x.number, x.device, r?.name, r?.phone, tech?.name]
-              .join(" ")
-              .toLowerCase()
-              .includes(query.toLowerCase()) && (
-              <article key={x.id} className="card">
+            <button key={x.id} onClick={() => open(x.id)}>
+              <span>
+                <b className="accent">{x.number}</b>{" "}
+                {x.priority && !s.terminalStates.includes(x.status) && (
+                  <span className="badge">Prioritas</span>
+                )}
+                <br />
+                {x.device} {x.brand} {x.model}
+              </span>
+              <span>
+                {r?.name}
+                <br />
+                <small>{tech?.name}</small>
+              </span>
+              <span>
+                <span className="badge">{s.stages[x.status]}</span>
+                <br />
                 <small>
-                  {x.priority ? "★ Prioritas · " : ""}
-                  {x.number}
+                  {x.expected_date} {x.sale_id ? "Lunas" : rp(x.total)}
                 </small>
-                <h3>
-                  {r?.name} · {x.device}
-                </h3>
-                <p>
-                  {tech?.name} {x.expected_date} ·{" "}
-                  {x.sale_id ? "Lunas" : rp(x.total)}
-                </p>
-                <button onClick={() => open(x.id)}>
-                  {s.stages[x.status]} →
-                </button>
-              </article>
-            )
+              </span>
+              <Glyph name="chevron-right" size={16} />
+            </button>
           );
         })}
-      </div>
+      </section>
       {u.role === "owner" && (
         <details>
           <summary>Teknisi</summary>
@@ -374,27 +562,6 @@ export function Workshop({ u }: { u: s.User }) {
           ))}
         </details>
       )}
-      <details>
-        <summary>Pelanggan</summary>
-        <div className="tiles">
-          {b.customers.map((r) => (
-            <Form
-              key={r.id}
-              onSave={async (f) => {
-                await call(s.updateCustomer, {
-                  id: r.id,
-                  name: f.name,
-                  phone: f.phone,
-                  address: f.address,
-                });
-                refresh();
-              }}
-            >
-              <Customer r={r} />
-            </Form>
-          ))}
-        </div>
-      </details>
     </>
   );
 }
@@ -409,78 +576,48 @@ function Ticket(props: Detail) {
   const { data, error } = useLoad(() => call(s.events, { id: t.id }));
   return (
     <>
-      <div className="tiles">
+      <div className="repair-grid">
         <div className="stack">
-          <section className="paper" style={{ width: u.paper_width + "mm" }}>
-            {c.repair_show_logo && u.logo && (
-              <img
-                alt=""
-                className="size-14"
-                crossOrigin="use-credentials"
-                src={base + "/api/file/logo/" + u.merchant_id}
-              />
-            )}
-            <h3>{u.business}</h3>
-            {t.number} · {date(t.created_at)}
-            <br />
-            {customer.name} · {customer.phone}
-            <br />
-            {t.device} {t.brand} {t.model}
-            <br />
-            {t.serial} {t.condition} {t.accessories}
-            <p>{t.complaint}</p>
-            <p>
-              DP {rp(t.deposit)} ·{" "}
-              {t.sale_id ? "Lunas" : "Estimasi " + rp(t.total)}
-            </p>
-            {c.repair_terms}
-            <QRCodeSVG size={144} level="M" marginSize={4} value={link} />
-            {url}
-          </section>
-          <button onClick={() => print()}>Cetak nota QR</button>
-          <a
-            className="btn"
-            href={
-              wa +
-              encodeURIComponent(
-                [c.repair_message, t.number, s.stages[t.status], link].join(
-                  " ",
-                ),
-              )
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            Bagikan pelacakan
-          </a>
           <article className="card">
-            <h3 className="badge">{s.stages[t.status]}</h3>
-            {t.internal_note}
-            {Object.entries(t.extra || {}).map(([k, v]) => (
-              <p key={k}>
-                {k} · {v}
+            <div className="row">
+              <b className="accent">{t.number}</b>
+              <span className="badge">{s.stages[t.status]}</span>
+            </div>
+            <h1>
+              {t.device} {t.brand} {t.model}
+            </h1>
+            <small>Diterima {date(t.created_at)}</small>
+            <p>
+              <small>Keluhan</small>
+              <br />
+              {t.complaint}
+            </p>
+            <div className="repair-fields">
+              <p>
+                <small>Pemilik barang</small>
+                <br />
+                {customer.name} · {customer.phone}
               </p>
-            ))}
-            {t.photo && (
-              <img
-                alt="Penerimaan"
-                crossOrigin="use-credentials"
-                src={base + "/api/file/repairs/" + t.id}
-              />
-            )}
-            {t.warranty_until && <p>Garansi hingga {t.warranty_until}</p>}
-            {error}
-            {data?.events.map((e, i) => (
-              <small key={i}>
-                {date(e.created_at)} · {s.stages[e.status]} {e.message}
-              </small>
-            ))}
+              <p>
+                <small>Garansi</small>
+                <br />
+                {t.warranty_days} hari
+              </p>
+              <p>
+                <small>Nomor seri</small>
+                <br />
+                {t.serial || "—"}
+              </p>
+              <p>
+                <small>Kondisi</small>
+                <br />
+                {t.condition || "—"}
+              </p>
+            </div>
           </article>
-        </div>
-        <div className="stack">
           {!closed && (
             <Form
-              title="Progres"
+              title="Progres pekerjaan"
               onSave={async (f) => {
                 await call(s.progress, {
                   id: t.id,
@@ -548,7 +685,78 @@ function Ticket(props: Detail) {
           </article>
           {!closed && !t.sale_id && <Quote {...props} />}
         </div>
-        {!closed && <Payments {...props} />}
+        <aside className="stack">
+          {!closed && <Payments {...props} />}
+          <div className="card">
+            <h2>Pelacakan pelanggan</h2>
+            <section className="paper" style={{ width: u.paper_width + "mm" }}>
+              {c.repair_show_logo && u.logo && (
+                <img
+                  alt=""
+                  className="size-14"
+                  crossOrigin="use-credentials"
+                  src={base + "/api/file/logo/" + u.merchant_id}
+                />
+              )}
+              <h3>{u.business}</h3>
+              {t.number} · {date(t.created_at)}
+              <br />
+              {customer.name} · {customer.phone}
+              <br />
+              {t.device} {t.brand} {t.model}
+              <br />
+              {t.serial} {t.condition} {t.accessories}
+              <p>{t.complaint}</p>
+              <p>
+                DP {rp(t.deposit)} ·{" "}
+                {t.sale_id ? "Lunas" : "Estimasi " + rp(t.total)}
+              </p>
+              {c.repair_terms}
+              <QRCodeSVG size={144} level="M" marginSize={4} value={link} />
+              {url}
+            </section>
+            <button onClick={() => print()}>Cetak nota QR</button>
+            <a
+              className="btn"
+              href={
+                wa +
+                encodeURIComponent(
+                  [c.repair_message, t.number, s.stages[t.status], link].join(
+                    " ",
+                  ),
+                )
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              Bagikan pelacakan
+            </a>
+          </div>
+          <article className="card">
+            <h2>Riwayat tiket</h2>
+            <h3 className="badge">{s.stages[t.status]}</h3>
+            {t.internal_note}
+            {Object.entries(t.extra || {}).map(([k, v]) => (
+              <p key={k}>
+                {k} · {v}
+              </p>
+            ))}
+            {t.photo && (
+              <img
+                alt="Penerimaan"
+                crossOrigin="use-credentials"
+                src={base + "/api/file/repairs/" + t.id}
+              />
+            )}
+            {t.warranty_until && <p>Garansi hingga {t.warranty_until}</p>}
+            {error}
+            {data?.events.map((e, i) => (
+              <small key={i}>
+                {date(e.created_at)} · {s.stages[e.status]} {e.message}
+              </small>
+            ))}
+          </article>
+        </aside>
       </div>
     </>
   );
