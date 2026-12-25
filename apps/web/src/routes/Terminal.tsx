@@ -538,6 +538,7 @@ function Register({
         ) : (
           <>
             <div className="queue-chip">Antrian berikutnya <b>{s.queueLabel(data.next_queue)}</b> · {active.order_type === "takeaway" ? "Bungkus" : "Dine In"}</div>
+            <div className="basket-scroll">
             {!lines.length && <p className="muted">Pilih produk untuk memulai pesanan.</p>}
             <div className="order-lines">
               {lines.map(({ product, value, stale, l }, i) => {
@@ -587,6 +588,7 @@ function Register({
                 Bayar <span>{rp(total)}</span>
               </button>
               {notice && <p role="alert" className="notice">{notice}</p>}
+            </div>
             </div>
           </>
         )}
