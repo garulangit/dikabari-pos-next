@@ -1,3 +1,4 @@
+import { Layout, Icon } from "../lib/Appearance";
 import { Challenge } from "../lib/Challenge";
 import { Configure, Workshop } from "./Workshop";
 import { Reports, Plan, Renewal } from "./Reports";
@@ -261,29 +262,33 @@ function Staff() {
 }
 export function Account({ u }: { u: s.User }) {
   return (
-    <div className="tiles">
-      <Form
-        title="Ganti kata sandi"
-        onSave={async ({ current, password }) => {
-          await call(s.change, { current, password });
-          location.reload();
-        }}
-      >
-        <Field name="current" type="password" label="Kata sandi lama" />
-        <Field
-          name="password"
-          type="password"
-          label="Kata sandi baru · minimal 10 karakter dengan huruf dan angka"
-        />
-      </Form>
-      {u.enabled && u.role === "owner" && (
-        <>
-          <Settings u={u} />
-          <Configure />
-          <Staff />
-        </>
-      )}
-    </div>
+    <>
+      {" "}
+      <Layout />
+      <div className="tiles">
+        <Form
+          title="Ganti kata sandi"
+          onSave={async ({ current, password }) => {
+            await call(s.change, { current, password });
+            location.reload();
+          }}
+        >
+          <Field name="current" type="password" label="Kata sandi lama" />
+          <Field
+            name="password"
+            type="password"
+            label="Kata sandi baru · minimal 10 karakter dengan huruf dan angka"
+          />
+        </Form>
+        {u.enabled && u.role === "owner" && (
+          <>
+            <Settings u={u} />
+            <Configure />
+            <Staff />
+          </>
+        )}
+      </div>
+    </>
   );
 }
 export function Workspace({ u }: { u: s.User }) {
@@ -314,34 +319,49 @@ export function Workspace({ u }: { u: s.User }) {
         : ["Akun"];
   return (
     <div className="stack">
-      <nav>
-        <strong className="mr-auto">
-          {u.business || "Platform"} / {u.name}
+      <div className="rail no-print">
+        <strong className="identity">
+          <Icon name={admin ? "Platform" : "Kasir"} />
+          <span>
+            {u.business || "Platform"}
+            <small>{u.name}</small>
+          </span>
         </strong>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            className={t === page ? "primary" : ""}
-            onClick={() => go(t)}
-          >
-            {t}
-          </button>
-        ))}
+        <nav aria-label="Menu utama">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              aria-current={t === page ? "page" : undefined}
+              data-menu={t}
+              onClick={() => {
+                go(t);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <Icon name={t} />
+              {t}
+            </button>
+          ))}
+        </nav>
         <Action
           run={async () => {
             await call(s.logout, {});
             location.replace("/login");
           }}
         >
+          <Icon name="Keluar" />
           Keluar
         </Action>
-      </nav>
-      {!admin && (
-        <small>
-          {u.enabled ? "Aktif hingga" : "Akses berakhir"}{" "}
-          {u.until && date(u.until)}
-        </small>
-      )}
+      </div>
+      <div className="page-title">
+        <h1>{page}</h1>
+        {!admin && (
+          <small>
+            {u.enabled ? "Aktif hingga" : "Akses berakhir"}{" "}
+            {u.until && date(u.until)}
+          </small>
+        )}
+      </div>
       {page === "Platform" && <Admin />}
       {page === "Kasir" && <Terminal go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}

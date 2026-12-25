@@ -1,3 +1,4 @@
+import { Mode } from "./lib/Appearance";
 import { Home, Legal } from "./routes/Home";
 import { Install } from "./lib/Install";
 import { Portal } from "./routes/Portal";
@@ -9,6 +10,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
+document.documentElement.dataset.layout =
+  localStorage.posLayout === "tabs" ? "tabs" : "side";
 function App() {
   const user = useLoad(() =>
     call(me, {}).catch((e) => {
@@ -16,11 +19,7 @@ function App() {
       throw e;
     }),
   );
-  const [theme, setTheme] = useState(localStorage.theme || "system");
   const [info, setInfo] = useState("Memeriksa koneksi…");
-  useEffect(() => {
-    document.documentElement.dataset.theme = localStorage.theme = theme;
-  }, [theme]);
   useEffect(() => {
     const check = () =>
       ping()
@@ -41,15 +40,7 @@ function App() {
           <img className="size-9 rounded-lg" src="/icons/192.png" alt="" />
           DIKABARI <b>POS</b>
         </strong>
-        <select
-          aria-label="Tema"
-          value={theme}
-          onChange={(e) => setTheme(e.target.value)}
-        >
-          <option value="system">Ikuti sistem</option>
-          <option value="light">Terang</option>
-          <option value="dark">Gelap</option>
-        </select>
+        <Mode />
       </header>
       <main>
         {["/privasi", "/ketentuan"].includes(location.pathname) ? (

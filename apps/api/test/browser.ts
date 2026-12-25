@@ -80,7 +80,9 @@ export async function serve() {
         await page.getByLabel("Kata sandi", { exact: true }).fill(password);
         await click("Masuk");
         await page.getByText("Pesanan", { exact: true }).waitFor();
-        await page.getByLabel("Tema").selectOption("dark");
+        await click("Mode gelap");
+        await click("Akun");
+        await click("Tab tengah");
         await click("Servis");
         await page
           .getByRole("button", { name: /Dibatalkan/ })
@@ -89,6 +91,9 @@ export async function serve() {
         await page.locator(".paper svg").waitFor();
         await page.reload();
         await page.getByText("Pesanan", { exact: true }).waitFor();
+        expect(await page.locator("html").getAttribute("data-layout")).toBe(
+          "tabs",
+        );
         expect(await page.locator("html").getAttribute("data-theme")).toBe(
           "dark",
         );
