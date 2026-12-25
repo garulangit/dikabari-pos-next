@@ -320,7 +320,7 @@ export function Workspace({ u,connection }: { u: s.User; connection:string }) {
       {page === "Sif" && <Shifts go={go} u={u} />}
       {page === "Riwayat" && <History u={u} />}
       {page === "Servis" && <Workshop u={u} />}
-      {(page === "Dashboard" || page==="Laporan") && <Reports />}
+      {(page === "Dashboard" || page==="Laporan") && <Reports dashboard={page==="Dashboard"} go={go} />}
       {(page === "Katalog" || page==="Stok") && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </Shell>

@@ -6,7 +6,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 |---|---|---|---|
 | Shell | components/{layout,brand,icon,theme,theme-init,messages} | main, routes/Account, lib/{Appearance,Shell,ui,Notifications} | Terporting · shell · HP ikon tetap dan panel terbuka, tab opsional |
 | Instalasi | components/{pwa-install,pwa-update} | lib/Install | Instalasi tersedia, pemberitahuan pembaruan tidak setara |
-| Dashboard | reports/{dashboard,header,best} | routes/Reports | Antre |
+| Dashboard | reports/{dashboard,header,best} | routes/Reports | Terporting · dashboard · tren mengikuti data yang tersedia |
 | Kasir | sales/{pos,cart,options,held,payment} | routes/Terminal | Antre |
 | Transaksi | sales/{index,table,show} | routes/Sales | Antre |
 | Sif | shifts/{index,open,show} | routes/Sales | Antre |
