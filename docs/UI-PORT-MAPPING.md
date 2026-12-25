@@ -9,7 +9,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Dashboard | reports/{dashboard,header,best} | routes/Reports | Terporting · dashboard · tren mengikuti data yang tersedia |
 | Kasir | sales/{pos,cart,options,held,payment} | routes/Terminal | Terporting · kasir + cart + pay · pilihan tetap dari Kombinasi |
 | Transaksi | sales/{index,table,show} | routes/Sales | Terporting · sales + receipt · filter langsung seperti rebuild |
-| Sif | shifts/{index,open,show} | routes/Sales | Antre |
+| Sif | shifts/{index,open,show} | routes/Sales | Terporting · shifts + shift-detail · rincian transaksi per sif tidak ada di respons sif |
 | Produk | products/{index,form,options,photo} | routes/Catalog | Antre |
 | Stok | inventory/{index,show,history} | routes/Catalog | Antre |
 | Laporan | reports/{index,header,best}, sales/table | routes/Reports | Antre |

@@ -99,71 +99,164 @@ export function QR({ u }: { u: s.User }) {
 }
 export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
   const { data, error, refresh } = useLoad(() => call(s.shifts, {}));
+  const [selected, select] = useState<number>();
+  const current = data?.find((h) => h.user_id === u.id && !h.closed_at);
+  const h = data?.find((h) => h.id === selected);
+  if (h)
+    return (
+      <>
+        <button className="link" onClick={() => select(undefined)}>
+          <Glyph name="arrow-left" />
+          Riwayat sif
+        </button>
+        <div>
+          <h1>{h.name}</h1>
+          <p>
+            {date(h.opened_at)} · {h.closed_at ? date(h.closed_at) : "Aktif"}
+          </p>
+        </div>
+        <div className="detail-grid">
+          <section className="card">
+            <h2>Ringkasan kas</h2>
+            <div className="row justify-between">
+              Saldo awal <b>{rp(h.opening_cash)}</b>
+            </div>
+            <div className="row justify-between">
+              Kas masuk <b>{rp(h.received)}</b>
+            </div>
+            <div className="row justify-between">
+              Kas keluar <b>{rp(h.returned)}</b>
+            </div>
+            <div className="row justify-between notice">
+              Saldo seharusnya <b>{rp(h.expected)}</b>
+            </div>
+          </section>
+          {h.closed_at ? (
+            <section className="card">
+              <h2>Saldo akhir di laci</h2>
+              <strong>{rp(h.actual_cash!)}</strong>Selisih {rp(h.discrepancy!)}
+            </section>
+          ) : (
+            <Form
+              title="Tutup sif"
+              submit="Tutup sif"
+              onSave={async (f) => {
+                if (
+                  !confirm(
+                    "Selisih " +
+                      rp(+f.actual - h.expected) +
+                      ". Semua draf dan pembayaran sudah dicocokkan?",
+                  )
+                )
+                  return "Sif tetap terbuka.";
+                await call(s.close, {
+                  id: h.id,
+                  actual: +f.actual,
+                  expected: h.expected,
+                });
+                refresh();
+              }}
+            >
+              <Field
+                label="Saldo akhir di laci (Rp)"
+                type="number"
+                name="actual"
+              />
+            </Form>
+          )}
+        </div>
+      </>
+    );
   return (
     <>
-      <h1>Sif & rekonsiliasi</h1>
       {error}
-      {data && !data.some((h) => h.user_id === u.id && !h.closed_at) && (
-        <Form
-          title="Buka sif saya"
-          submit="Buka sif"
-          onSave={async (f) => {
-            await call(s.open, { cash: +f.cash });
-            go("Kasir");
-          }}
-        >
-          <Field
-            name="cash"
-            type="number"
-            label="Modal laci"
-            defaultValue={0}
-          />
-        </Form>
-      )}
-      <div className="tiles">
-        {data?.map((h) => (
-          <article className="card" key={h.id}>
-            <h3>
-              {h.name} · {h.closed_at ? "Ditutup" : "Aktif"}
-            </h3>
-            <small>
-              {date(h.opened_at)} {h.closed_at && "– " + date(h.closed_at)}
-            </small>
-            <p>
-              Awal {rp(h.opening_cash)} · Masuk {rp(h.received)} · Keluar{" "}
-              {rp(h.returned)}
-            </p>
-            <strong>Harapan {rp(h.expected)}</strong>
-            {h.closed_at ? (
-              <p>
-                Aktual {rp(h.actual_cash!)} · Selisih {rp(h.discrepancy!)}
+      {current ? (
+        <section className="card">
+          <div className="row justify-between">
+            <div className="stack">
+              <span className="badge">Sif Anda aktif</span>
+              <h1>{rp(current.expected)}</h1>
+              <p className="muted">
+                Saldo tunai sejak {date(current.opened_at)}
               </p>
-            ) : (
-              <Form
-                submit="Tutup sif"
-                onSave={async (f) => {
-                  if (
-                    !confirm(
-                      "Selisih " +
-                        rp(+f.actual - h.expected) +
-                        ". Semua draf dan pembayaran sudah dicocokkan?",
-                    )
-                  )
-                    return "Sif tetap terbuka.";
-                  await call(s.close, {
-                    id: h.id,
-                    actual: +f.actual,
-                    expected: h.expected,
-                  });
-                  refresh();
-                }}
-              >
-                <Field label="Uang fisik" type="number" name="actual" />
-              </Form>
-            )}
-          </article>
-        ))}
-      </div>
+            </div>
+            <div className="row">
+              <button onClick={() => select(current.id)}>
+                Periksa dan tutup sif
+              </button>
+              <button className="primary" onClick={() => go("Kasir")}>
+                Ke kasir <Glyph name="arrow-right" />
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : (
+        data && (
+          <Form
+            title="Buka sif baru"
+            submit="Buka sif"
+            onSave={async (f) => {
+              await call(s.open, { cash: +f.cash });
+              go("Kasir");
+            }}
+          >
+            <Field
+              name="cash"
+              type="number"
+              label="Modal laci"
+              defaultValue={0}
+            />
+          </Form>
+        )
+      )}
+      <section className="card ledger">
+        <h2>Riwayat sif</h2>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Kasir",
+                  "Mulai",
+                  "Selesai",
+                  "Saldo awal",
+                  "Saldo akhir",
+                  "Selisih",
+                  "Detail",
+                ].map((c) => (
+                  <th key={c}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data?.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    <strong>{x.name}</strong>
+                  </td>
+                  <td>{date(x.opened_at)}</td>
+                  <td>
+                    {x.closed_at ? (
+                      date(x.closed_at)
+                    ) : (
+                      <span className="badge">Aktif</span>
+                    )}
+                  </td>
+                  <td>{rp(x.opening_cash)}</td>
+                  <td>{x.actual_cash === null ? "—" : rp(x.actual_cash)}</td>
+                  <td>{x.discrepancy === null ? "—" : rp(x.discrepancy)}</td>
+                  <td>
+                    <button onClick={() => select(x.id)}>
+                      Detail <Glyph name="chevron-right" size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data && !data.length && <p className="empty-state">Belum ada sif.</p>}
+      </section>
     </>
   );
 }
