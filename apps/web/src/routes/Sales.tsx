@@ -2,7 +2,7 @@ import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { base, call, encode, rp, date } from "../lib/api";
-import { Field, Form, Action, useLoad } from "../lib/ui";
+import { Field, Form, Action, useLoad, Loading, LoadError } from "../lib/ui";
 export function Settings({ u }: { u: s.User }) {
   return (
     <Form
@@ -173,6 +173,7 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
             <div className="row justify-between notice">
               Saldo seharusnya <b>{rp(h.expected)}</b>
             </div>
+            <p className="muted">Saldo seharusnya = kas awal + kas masuk − kas keluar selama sif ini. Kas awal bisa Rp0 bila laci mulai kosong; saldo berjalan tetap dihitung dari transaksi sif.</p>
           </section>
           {h.closed_at ? (
             <section className="card">
@@ -186,9 +187,13 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
               onSave={async (f) => {
                 if (
                   !confirm(
-                    "Selisih " +
-                      rp(+f.actual - h.expected) +
-                      ". Semua draf dan pembayaran sudah dicocokkan?",
+                    "Tutup sif?\nKas awal " + rp(h.opening_cash) +
+                    "\nKas masuk " + rp(h.received) +
+                    "\nKas keluar " + rp(h.returned) +
+                    "\nSeharusnya di laci " + rp(h.expected) +
+                    "\nDihitung di laci " + rp(+f.actual) +
+                    "\nSelisih " + rp(+f.actual - h.expected) +
+                    "\nSemua draf dan pembayaran sudah dicocokkan?",
                   )
                 )
                   return "Sif tetap terbuka.";
@@ -212,7 +217,7 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
     );
   return (
     <>
-      {error}
+      {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat sif…" />}
       {current ? (
         <section className="card">
           <div className="row justify-between">
@@ -503,7 +508,7 @@ export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
             </select>
           </label>
         </div>
-        {error}
+        {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat transaksi…" />}
         <div className="table-scroll">
           <table>
             <thead>
