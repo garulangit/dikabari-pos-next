@@ -371,7 +371,7 @@ function Register({
           openCart(false);
       }}
     >
-      <div className="stack">
+      <div className="stack catalog-col">
         <div className="catalog-bar">
           <div className="row chips">
             {[
@@ -410,6 +410,7 @@ function Register({
             ))}
           </div>
         </div>
+        <div className="catalog-scroll">
         <div className={"shelf " + (mode === "Baris" ? "list" : "")}>
           {filtered.slice(0, limit).map((x) => (
             <article
@@ -490,8 +491,9 @@ function Register({
           </section>
         )}
         {limit < filtered.length && (
-          <button onClick={() => more(limit + 48)}>Tampilkan lagi</button>
+          <button className="show-more" onClick={() => more(limit + 48)}>Tampilkan lagi</button>
         )}
+        </div>
         <button className="primary jump" onClick={() => openCart(true)}>
           Pesanan · {count} item <strong>{rp(total)}</strong>
         </button>
