@@ -88,7 +88,7 @@ export function Shell({
   useEffect(() => {
     let x0 = 0, y0 = 0, drag = false;
     const root = document.documentElement;
-    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; drag = x0 < 260; };
+    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; drag = x0 < (root.dataset.open === "true" ? 260 : 72); };
     const move = (e: TouchEvent) => {
       if (!drag) return;
       const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
