@@ -57,13 +57,15 @@ export function Notifications() {
         <div className="notif-panel card">
           <h3>Notifikasi</h3>
           {data.items.length ? (
-            data.items.map((x) => (
-              <article key={x.id} className={x.read ? "muted" : ""}>
-                <strong>{x.title}</strong>
-                {x.body && <p>{x.body}</p>}
-                <small>{date(x.created_at)}</small>
-              </article>
-            ))
+            data.items.map((x) => {
+              const target = { stock: "stok", payment: "riwayat", subscription: "akun", repair: "servis", approval: "platform" }[x.kind];
+              const inner = (<><strong>{x.title}</strong>{x.body && <p>{x.body}</p>}<small>{date(x.created_at)}</small></>);
+              return target ? (
+                <a key={x.id} className={x.read ? "muted notif-item" : "notif-item"} href={"#/" + target} onClick={() => setOpen(false)}>{inner}</a>
+              ) : (
+                <article key={x.id} className={x.read ? "muted" : ""}>{inner}</article>
+              );
+            })
           ) : (
             <p className="muted">Tidak ada notifikasi.</p>
           )}
