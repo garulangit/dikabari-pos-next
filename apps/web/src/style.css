@@ -3120,3 +3120,14 @@ footer a:hover{color:var(--accent)}
 @media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
  [data-page="Kasir"] [data-cart="true"] .basket{align-self:stretch;justify-self:stretch}
 }
+
+/* Panel Pesanan HP: penuh sampai bawah, sisa space 10px, isi scroll internal */
+@media screen{
+ [data-page="Kasir"] .content{padding-bottom:10px}
+ [data-page="Kasir"] .basket{align-self:stretch;height:100%;max-height:100%;margin-bottom:0}
+ [data-page="Kasir"] .basket .order-lines,[data-page="Kasir"] .basket .held-list{flex:1 1 auto;min-height:0;overflow-y:auto}
+ [data-page="Kasir"] .basket-foot{flex:0 0 auto;margin-top:auto}
+}
+@media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
+ [data-page="Kasir"] [data-cart="true"] .basket{inset:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));height:auto;max-height:none}
+}
