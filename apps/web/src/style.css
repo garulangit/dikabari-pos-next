@@ -999,3 +999,19 @@ button:active{transform:scale(.97)}
 .receipt-pop{max-width:520px;margin:2rem auto;background:var(--panel);border:var(--stroke);border-radius:20px;padding:1rem;box-shadow:var(--shadow)}
 [data-layout="side"] header{margin-left:calc(-1 * var(--rail));padding-left:1rem}
 @media screen and (max-width:1049px){[data-layout="side"] header{margin-left:-68px}}
+
+/* Polish premium: rasa Apple (fluid), Phosphor, tipografi sistem */
+:root{--spring:cubic-bezier(.32,.72,0,1);--ease:cubic-bezier(.25,.1,.25,1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{letter-spacing:-.02em}
+.bento-big,.total,td,.bar-val{font-variant-numeric:tabular-nums}
+button,.btn,.shelf article,.card{transition:transform .18s var(--spring),background-color .18s var(--ease),border-color .18s var(--ease),box-shadow .18s var(--ease)}
+button:active,.btn:active{transform:scale(.96)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[data-layout="tabs"] nav button{border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+[data-layout="tabs"] nav button[aria-current]{transform:translateY(-3px);box-shadow:0 10px 24px rgb(0 0 0/.14)}
+[data-layout="side"] nav button{border-radius:12px}
+input,select,textarea{border-radius:12px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--mint)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+[data-layout="side"] header{position:relative;z-index:30}
