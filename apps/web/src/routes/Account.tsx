@@ -1,3 +1,4 @@
+import { Configure, Workshop } from "./Workshop";
 import { Reports, Plan, Renewal } from "./Reports";
 import { Terminal } from "./Terminal";
 import { Shifts, History, Settings } from "./Sales";
@@ -189,6 +190,7 @@ export function Account({ u }: { u: s.User }) {
       {u.enabled && u.role === "owner" && (
         <>
           <Settings u={u} />
+          <Configure />
           <Staff />
         </>
       )}
@@ -203,9 +205,23 @@ export function Workspace({ u }: { u: s.User }) {
   const tabs = admin
     ? ["Platform", "Akun"]
     : u.enabled && u.role === "owner"
-      ? ["Kasir", "Sif", "Riwayat", "Katalog", "Laporan", "Akun"]
+      ? [
+          "Kasir",
+          "Sif",
+          "Riwayat",
+          ...(u.repairs_enabled ? ["Servis"] : []),
+          "Katalog",
+          "Laporan",
+          "Akun",
+        ]
       : u.enabled
-        ? ["Kasir", "Sif", "Riwayat", "Akun"]
+        ? [
+            "Kasir",
+            "Sif",
+            "Riwayat",
+            ...(u.repairs_enabled ? ["Servis"] : []),
+            "Akun",
+          ]
         : ["Akun"];
   return (
     <div className="stack">
@@ -241,6 +257,7 @@ export function Workspace({ u }: { u: s.User }) {
       {page === "Kasir" && <Terminal go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
       {page === "Riwayat" && <History u={u} />}
+      {page === "Servis" && <Workshop u={u} />}
       {page === "Laporan" && <Reports />}
       {page === "Katalog" && <Catalog />}
       {page === "Akun" && <Account u={u} />}

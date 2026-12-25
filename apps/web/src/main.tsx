@@ -1,3 +1,4 @@
+import { Portal } from "./routes/Portal";
 import { Login, Workspace } from "./routes/Account";
 import { call, Failure } from "./lib/api";
 import { me } from "@pos/shared";
@@ -48,7 +49,9 @@ function App() {
         </select>
       </header>
       <main>
-        {user.error ? (
+        {location.pathname.startsWith("/cek/") ? (
+          <Portal />
+        ) : user.error ? (
           <button onClick={user.refresh}>Coba lagi · {user.error}</button>
         ) : user.data === undefined ? (
           "Memuat…"

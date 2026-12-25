@@ -1,3 +1,4 @@
+import { repairs } from "./routes/repairs";
 import { reports } from "./routes/reports";
 import { sales } from "./routes/sales";
 import { files } from "./lib/files";
@@ -44,6 +45,7 @@ app.get("/api/health", async (c) =>
   ),
 );
 auth(app);
+repairs(app);
 reports(app);
 sales(app);
 files(app);

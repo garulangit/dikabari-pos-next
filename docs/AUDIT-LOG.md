@@ -39,3 +39,10 @@ Perbaikan CI fase 4 run 51722875973. CHROME_BIN bawaan runner mengaktifkan tes s
 
 Tes API + PostgreSQL: omzet QRIS Rp25.000 dikurangi HPP Rp7.000 setelah retur tunai, arus retur Rp25.000, usaha lain kosong, kasir 403. Tarif 35.000/14, perpanjangan 31 Januari → 28 Februari, pengulangan lama 409, sesi lama tetap mati sesudah suspend/resume. Tes CSV melindungi formula. Ekspor dibuat di peramban dari baris periode, perlu uji memori untuk volume besar.
 Empat perintah hijau, 5 API + 3 web, lalu 6 API termasuk Chromium.
+
+## 6 · Servis
+
+CI fase 5 sukses 51723225447. Tiket dan teknisi dibatasi merchant. Portal hanya berdasarkan slug toko aktif dengan nomor + 4 digit atau token privat. Tidak ada secret, penghapusan file atau migrasi baru. qrcode.react membuat QR nota di peramban tanpa mengirim URL ke penyedia. Uji aktual printer dan pemindaian tetap tugas staging.
+- qrcode.react (148 KiB)
+
+Empat perintah hijau, 7 API + 3 web, lalu 8 API termasuk Chromium. Tes alur API PostgreSQL: penerimaan ulang identik, foto (perbaiki ekspektasi 403 menjadi 404 karena objek tak terlihat, pastikan 200 pemilik), penawaran revisi lama dan keputusan ganda ditolak, stok terpesan tidak dapat dijual, DP tunai Rp5.000 + QRIS Rp5.000, replay pelunasan, serah terima, garansi, pembalikan utuh. DP sebelum pelunasan hanya dapat dikembalikan pemilik, saldo kembali semula meskipun dicoba dua kali. npm audit menemukan advisori Zod dan runner uji kit, tindak lanjut fase 7.

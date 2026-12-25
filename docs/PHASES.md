@@ -11,7 +11,7 @@ Status: 🧪 diuji lokal, menunggu CI dan staging · ⬜ belum · 🔄 jalan · 
   struk, sif/rekonsiliasi.
 - 🧪 Fase 5 — Laporan & langganan: laporan/CSV, langganan + trial,
   panel superadmin.
-- ⬜ Fase 6 — Servis: tiket, foto privat, nota QR, tracking publik,
+- 🧪 Fase 6 — Servis: tiket, foto privat, nota QR, tracking publik,
   persetujuan biaya, DP/pelunasan, garansi.
 - ⬜ Fase 7 — Pengerasan: Turnstile, rate limit, backup, uji beban,
   daftar periksa go-live.

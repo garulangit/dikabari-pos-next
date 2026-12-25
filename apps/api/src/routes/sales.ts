@@ -216,7 +216,19 @@ export function sales(app: API) {
     }
     await requireShift(sql, u, d.shift_id);
     await sql`update sales set status=${d.status},refunded_at=now(),refunded_by=${u.id},refund_shift_id=${d.shift_id},refund_reason=${d.reason},updated_at=now() where merchant_id=${m} and id=${r.id}`;
-    check(!r.repair_reference, "Gunakan koreksi servis.");
+    if (r.repair_reference) {
+      const [ticket] =
+        await sql`update repair_tickets set status='cancelled',deposit=0,completed_at=null,warranty_until=null,updated_at=now() where merchant_id=${m} and sale_id=${r.id} returning id`;
+      check(ticket);
+      if (r.deposit)
+        check(
+          (
+            await sql`update repair_deposits set refunded_at=now(),refund_shift_id=${d.shift_id},refunded_by=${u.id},reason=${d.reason},updated_at=now() where merchant_id=${m} and ticket_id=${ticket.id} and sale_id=${r.id} and refunded_at is null`
+          ).count,
+        );
+      await sql`insert into repair_events(merchant_id,ticket_id,status,message,created_at,updated_at) values(${m},${ticket.id},'cancelled','Pembayaran dikembalikan.',now(),now())`;
+      await audit(sql, m, u.id, "repair.reversed", { id: ticket.id });
+    }
     for (const line of await sql`select product_id,quantity from sale_items where merchant_id=${m} and sale_id=${r.id} and track_stock order by product_id`)
       await movement(
         sql,

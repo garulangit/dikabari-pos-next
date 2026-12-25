@@ -383,3 +383,257 @@ it("reports corrected profit and enforces renewable trials, optimistic admin rev
   await post("me", {}, other, 401);
   other = await sign("duaa");
 });
+it("takes a private repair through revised quote, approval, reservation, split payment, warranty and reversal", async () => {
+  const slug = "satu";
+  const config = {
+    ...(await post("repairs/config", {}, owner)).result,
+    repair_slug: slug,
+    repairs_enabled: true,
+  };
+  await post("repairs/configure", config, owner);
+  await post("repairs/technician", { name: "Dian", active: true }, owner);
+  const board = async () => (await post("repairs", {}, owner)).result;
+  const notes = {
+    technician_id: (await board()).techs[0].id,
+    expected_date: null,
+    internal_note: "Rahasia",
+    public_note: "Aman",
+  };
+  const intake = {
+    ...notes,
+    photo,
+    intake_key: crypto.randomUUID(),
+    name: "Ana",
+    phone: "081234567890",
+    device: "HP",
+    complaint: "Mati",
+    serial: "PRIVATE",
+    extra: {},
+    warranty_days: 30,
+    brand: null,
+    model: null,
+    accessories: null,
+    condition: null,
+    priority: true,
+  };
+  const { id } = (await post("repairs/intake", intake, cashier)).result;
+  expect((await post("repairs/intake", intake, cashier)).result.id).toBe(id);
+  await post("repairs/intake", { ...intake, device: "PC" }, cashier, 409);
+  await post(
+    "repairs/configure",
+    { ...config, repairs_enabled: false },
+    owner,
+    422,
+  );
+  const ticket = async () => (await board()).tickets[0];
+  const t = await ticket();
+  const view = { slug, number: t.number, suffix: "7890" };
+  await post("public/track", { ...view, suffix: "0000" }, "", 404);
+  const limited = (await post("public/track", view)).result;
+  expect(limited.token).toBeUndefined();
+  expect(limited.public_note).toBeUndefined();
+  const track = async () =>
+    (await post("public/track", { slug, token: t.token })).result;
+  expect(JSON.stringify(await track())).not.toMatch(
+    /Rahasia|PRIVATE|photo|approval_token|7890/,
+  );
+  expect(
+    (
+      await app.request(
+        "/api/file/repairs/" + id,
+        { headers: { cookie: other } },
+        env,
+      )
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await app.request(
+        "/api/file/repairs/" + id,
+        { headers: { cookie: owner } },
+        env,
+      )
+    ).status,
+  ).toBe(200);
+  const shift_id = (await post("terminal", {}, owner)).result.shift;
+  const dp = {
+    id,
+    shift_id,
+    idempotency_key: crypto.randomUUID(),
+    amount: 5000,
+    payment_method: "cash",
+    qris_confirmed: false,
+    quote_version: 0,
+  };
+  await post("repairs/deposit", dp, owner);
+  await post("repairs/deposit", dp, owner);
+  const product_id = (
+    await post(
+      "products/save",
+      {
+        ...item,
+        sku: "part",
+        stock: 1,
+        variants: [],
+        modifiers: [],
+        kind: "part",
+        name: "Baterai",
+      },
+      owner,
+    )
+  ).result.id;
+  const quote = {
+    id,
+    revision: t.revision,
+    lines: [{ product_id, quantity: 1, price: 10000 }],
+    diagnosis: "Ganti baterai",
+  };
+  await post("repairs/quote", quote, owner);
+  const stale = (await ticket()).approval_token;
+  await post("repairs/quote", quote, owner, 409);
+  await post(
+    "repairs/quote",
+    { ...quote, revision: (await ticket()).revision },
+    owner,
+  );
+  await post("public/offer", { slug, token: stale }, "", 404);
+  expect(
+    (await post("repairs/events", { id }, owner)).result.versions.length,
+  ).toBe(1);
+  const link = { slug, token: (await ticket()).approval_token };
+  expect((await post("public/offer", link)).result.total).toBe(10000);
+  await post("public/decide", {
+    ...link,
+    confirmed: true,
+    decision: "approved",
+  });
+  await post(
+    "public/decide",
+    { ...link, confirmed: true, decision: "rejected" },
+    "",
+    404,
+  );
+  const step = async (status: string, code = 200) =>
+    post(
+      "repairs/progress",
+      { id, revision: (await ticket()).revision, ...notes, status },
+      owner,
+      code,
+    );
+  await step("cancelled", 422);
+  await post(
+    "stock",
+    {
+      id: product_id,
+      type: "adjustment",
+      quantity: 0,
+      expected: 1,
+      note: "test",
+    },
+    owner,
+    422,
+  );
+  const catalog_key = (await ticket()).lines[0].catalog_key;
+  await post(
+    "pay",
+    {
+      shift_id,
+      idempotency_key: crypto.randomUUID(),
+      paid: 10000,
+      payment_method: "cash",
+      qris_confirmed: false,
+      items: [{ product_id, catalog_key, quantity: 1, modifiers: [] }],
+      order_type: "takeaway",
+      discount: 0,
+    },
+    owner,
+    422,
+  );
+  await step("repairing");
+  await step("ready");
+  await step("completed", 422);
+  const pay = {
+    id,
+    shift_id,
+    idempotency_key: crypto.randomUUID(),
+    payment_method: "qris",
+    qris_confirmed: true,
+    paid: 0,
+    deposit_id: (await ticket()).deposit_id,
+    quote_version: 2,
+  };
+  const sale = (await post("repairs/settle", pay, owner)).result;
+  expect(sale.paid).toBe(5000);
+  expect((await post("repairs/settle", pay, owner)).result.id).toBe(sale.id);
+  await step("completed");
+  expect((await track()).warranty_until).toMatch(/^\d{4}-/);
+  await post(
+    "reverse",
+    {
+      id: sale.id,
+      shift_id,
+      reason: "Batal",
+      status: "refunded",
+      returned: true,
+    },
+    owner,
+  );
+  expect((await track()).status).toBe("cancelled");
+  expect((await ticket()).warranty_until).toBeNull();
+  expect((await post("products", {}, owner)).result[0].stock).toBe(1);
+}, 15000);
+it("requires an owner for an unsettled deposit refund and keeps the drawer balanced", async () => {
+  const shift = (await post("shifts", {}, owner)).result[0];
+  const board = async () => (await post("repairs", {}, cashier)).result;
+  const { id } = (
+    await post(
+      "repairs/intake",
+      {
+        intake_key: crypto.randomUUID(),
+        customer_id: (await board()).customers[0].id,
+        technician_id: null,
+        expected_date: null,
+        internal_note: null,
+        public_note: null,
+        device: "Laptop",
+        complaint: "Layar",
+        serial: null,
+        extra: {},
+        warranty_days: 0,
+        brand: null,
+        model: null,
+        accessories: null,
+        condition: null,
+        priority: false,
+      },
+      owner,
+    )
+  ).result;
+  const dp = {
+    id,
+    shift_id: shift.id,
+    idempotency_key: crypto.randomUUID(),
+    amount: 7000,
+    payment_method: "cash",
+    qris_confirmed: false,
+    quote_version: 0,
+  };
+  await post("repairs/deposit", dp, owner);
+  const d = {
+    id,
+    shift_id: shift.id,
+    deposit_id: (await board()).tickets.find((t: { id: number }) => t.id === id)
+      .deposit_id,
+    reason: "Pelanggan batal",
+    confirmed: true,
+  };
+  await post("repairs/refund", d, cashier, 403);
+  await post("repairs/refund", d, owner);
+  await post("repairs/refund", d, owner);
+  expect((await post("shifts", {}, owner)).result[0].expected).toBe(
+    shift.expected,
+  );
+  expect(
+    (await board()).tickets.find((t: { id: number }) => t.id === id).deposit,
+  ).toBe(0);
+});

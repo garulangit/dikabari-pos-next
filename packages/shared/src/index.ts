@@ -444,3 +444,283 @@ export function totals(rows: Report["rows"]) {
     average: done.length ? Math.round(revenue / done.length) : 0,
   };
 }
+export const stages = {
+  received: "Diterima",
+  queued: "Dalam antrean",
+  inspecting: "Diperiksa",
+  approval: "Menunggu persetujuan",
+  rejected: "Penawaran ditolak",
+  waiting_parts: "Menunggu suku cadang",
+  repairing: "Diperbaiki",
+  testing: "Diuji",
+  ready: "Siap diambil",
+  completed: "Selesai",
+  cancelled: "Dibatalkan",
+  unrepairable: "Tidak dapat diperbaiki",
+};
+const state = z.enum(
+  Object.keys(stages) as [keyof typeof stages, ...(keyof typeof stages)[]],
+);
+export const terminalStates = ["completed", "cancelled", "unrepairable"];
+export function next(t: {
+  status: keyof typeof stages;
+  sale_id: number | null;
+  decision: string | null;
+  deposit: number;
+}) {
+  if (terminalStates.includes(t.status)) return [];
+  if (t.sale_id) return t.status === "ready" ? ["completed"] : [];
+  const map: Record<string, string[]> = {
+    received: ["queued", "inspecting"],
+    queued: ["inspecting"],
+    rejected: ["inspecting"],
+    inspecting: t.decision === "approved" ? ["repairing", "waiting_parts"] : [],
+    waiting_parts: ["repairing"],
+    repairing: ["testing", "ready", "waiting_parts"],
+    testing: ["ready", "repairing"],
+    ready: ["repairing"],
+  };
+  return [
+    ...(map[t.status] || []),
+    ...(t.deposit ? [] : ["cancelled", "unrepairable"]),
+  ];
+}
+const slug = text(48)
+  .min(3)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const names = z.array(text(50));
+const cfg = z.object({
+  repairs_enabled: z.boolean(),
+  repair_slug: slug.nullable(),
+  repair_prefix: z.string().regex(/^[A-Z0-9]{1,8}$/),
+  repair_phone: z
+    .string()
+    .regex(/^628\d{7,12}$/)
+    .nullable(),
+  repair_show_logo: z.boolean(),
+  repair_terms: z.string().max(3000).nullable(),
+  repair_message: z.string().max(1000).nullable(),
+  repair_warranty_days: money.max(3650),
+  repair_labels: z.array(text(32)).length(4),
+  repair_fields: names.max(10),
+  repair_categories: names.max(30),
+});
+export const repairConfig = endpoint("repairs/config", empty, cfg);
+export const configure = endpoint("repairs/configure", cfg.strict(), ok);
+export const tech = endpoint(
+  "repairs/technician",
+  z.object({ id: id.optional(), name: text(80), active: z.boolean() }).strict(),
+  ok,
+);
+const customer = z.object({
+  id,
+  name: text(),
+  phone: z.string(),
+  address: z.string().nullable(),
+});
+const phone = z
+  .string()
+  .transform((v) => v.replace(/[ ()-]/g, "").replace(/^(\+?62|0)?(?=8)/, "62"))
+  .pipe(z.string().regex(/^628[1-9][0-9]{6,11}$/));
+export const updateCustomer = endpoint(
+  "repairs/customer",
+  customer.extend({ phone, address: z.string().max(500) }).strict(),
+  ok,
+);
+const notes = z.object({
+  technician_id: id.nullable(),
+  expected_date: z.string().date().nullable(),
+  internal_note: z.string().max(1000).nullable(),
+  public_note: z.string().max(500).nullable(),
+});
+const device = notes.extend({
+  device: text(80),
+  brand: z.string().max(80).nullable(),
+  model: z.string().max(100).nullable(),
+  serial: z.string().max(100).nullable(),
+  complaint: text(1000),
+  condition: z.string().max(500).nullable(),
+  accessories: z.string().max(500).nullable(),
+  priority: z.boolean(),
+  warranty_days: money.max(3650),
+});
+export const intake = endpoint(
+  "repairs/intake",
+  device
+    .extend({
+      intake_key: key,
+      customer_id: id.optional(),
+      name: text().optional(),
+      phone: phone.optional(),
+      address: z.string().max(500).optional(),
+      photo,
+      extra: z.record(text(50), z.string().max(200)),
+    })
+    .strict(),
+  z.object({ id }),
+);
+const quoteLine = z.object({
+  product_id: id,
+  price: id.max(999999999),
+  quantity: id.max(999),
+});
+const lines = z.array(
+  quoteLine.extend({
+    catalog_key: z.string(),
+    name: z.string(),
+    kind: z.string(),
+    flexible_price: z.boolean(),
+  }),
+);
+const ticket = device.extend({
+  id,
+  revision: id,
+  customer_id: id,
+  photo: z.string().nullable(),
+  extra: z.union([z.record(z.string()), z.array(z.string())]).nullable(),
+  number: z.string(),
+  status: state,
+  sale_id: id.nullable(),
+  token: z.string(),
+  total: money,
+  deposit: money,
+  deposit_id: id.nullable(),
+  decision: z.string().nullable(),
+  quote_version: money,
+  lines: lines.nullable(),
+  approval_token: z.string().nullable(),
+  approval_expires_at: stamp.nullable(),
+  warranty_until: z.string().nullable(),
+  diagnosis: z.string().nullable(),
+  created_at: stamp,
+});
+export type Ticket = z.output<typeof ticket>;
+export const workshop = endpoint(
+  "repairs",
+  empty,
+  z.object({
+    tickets: z.array(ticket),
+    customers: z.array(customer),
+    techs: z.array(z.object({ id, name: z.string(), active: z.boolean() })),
+  }),
+);
+export const events = endpoint(
+  "repairs/events",
+  z.object({ id }).strict(),
+  z.object({
+    events: z.array(
+      z.object({
+        status: state,
+        message: z.string().nullable(),
+        created_at: stamp,
+      }),
+    ),
+    versions: z.array(
+      z.object({
+        version: id,
+        snapshot: z.object({
+          diagnosis: z.string().nullable(),
+          total: money,
+          lines: lines.nullable(),
+          decision: z.string().nullable(),
+        }),
+      }),
+    ),
+  }),
+);
+export const progress = endpoint(
+  "repairs/progress",
+  notes.extend({ id, revision: id, status: state }).strict(),
+  ok,
+);
+export const quote = endpoint(
+  "repairs/quote",
+  z
+    .object({
+      id,
+      revision: id,
+      diagnosis: text(1500),
+      lines: z.array(quoteLine).min(1).max(50),
+    })
+    .strict(),
+  ok,
+);
+export const deposit = endpoint(
+  "repairs/deposit",
+  tender
+    .omit({ paid: true })
+    .extend({ id, quote_version: money, amount: id.max(999999999999) })
+    .strict(),
+  ok,
+);
+export const refund = endpoint(
+  "repairs/refund",
+  z
+    .object({
+      id,
+      shift_id: id,
+      deposit_id: id,
+      reason: text(255),
+      confirmed: z.literal(true),
+    })
+    .strict(),
+  ok,
+);
+export const settle = endpoint(
+  "repairs/settle",
+  tender.extend({ id, quote_version: id, deposit_id: id.nullable() }).strict(),
+  receipt,
+);
+const link = z
+  .object({ slug, token: z.string().regex(/^[a-zA-Z0-9]{48}$/) })
+  .strict();
+const portal = z.object({
+  shop: z.string(),
+  labels: z.array(z.string()),
+  phone: z.string().nullable(),
+  number: z.string(),
+  device: z.string(),
+  status: state,
+  expected_date: z.string().nullable(),
+  completed_at: stamp.nullable(),
+  public_note: z.string().nullable().optional(),
+  warranty_until: z.string().nullable().optional(),
+  total: money.optional(),
+  deposit: money.optional(),
+  paid: z.boolean().optional(),
+  brand: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  times: z.array(z.object({ status: state, created_at: stamp })),
+});
+export const track = endpoint(
+  "public/track",
+  z.union([
+    link,
+    z
+      .object({ slug, number: text(48), suffix: z.string().regex(/^\d{4}$/) })
+      .strict(),
+  ]),
+  portal,
+);
+export const offer = endpoint(
+  "public/offer",
+  link,
+  z.object({
+    shop: z.string(),
+    device: z.string(),
+    number: z.string(),
+    diagnosis: z.string(),
+    total: money,
+    deposit: money,
+    approval_expires_at: stamp,
+    lines: z.array(z.object({ name: z.string(), price: money, quantity: id })),
+  }),
+);
+export const decide = endpoint(
+  "public/decide",
+  link.extend({
+    decision: z.enum(["approved", "rejected"]),
+    confirmed: z.literal(true),
+  }),
+  ok,
+);
