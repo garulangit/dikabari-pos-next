@@ -3,7 +3,7 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import * as s from "@pos/shared";
 import { call, base, encode, rp, date, Failure } from "../lib/api";
-import { Action, Field, Form, useLoad, type Fields } from "../lib/ui";
+import { Action, Field, Form, useLoad, type Fields, Loading, LoadError } from "../lib/ui";
 import { Receipt, QR } from "./Sales";
 type Board = s.z.output<typeof s.workshop.output>;
 type Config = s.z.output<typeof s.repairConfig.output>;
@@ -294,7 +294,7 @@ export function Workshop({ u }: { u: s.User }) {
     [keyword, findCustomer] = useState(""),
     [customers, showCustomers] = useState(false);
   const c = config.data;
-  if (!b || !c) return <p>{error || config.error || "Memuat servis…"}</p>;
+  if (!b || !c) return error || config.error ? <LoadError error={error || config.error} retry={() => { refresh(); config.refresh(); }} /> : <Loading label="Memuat servis…" />;
   const t = b.tickets.find((x) => x.id === selected);
   const props = { b, c, u, refresh };
   if (selected !== undefined)
@@ -324,7 +324,7 @@ export function Workshop({ u }: { u: s.User }) {
             {...props}
           />
         ) : (
-          error || "Memuat tiket…"
+          error ? <LoadError error={error} retry={refresh} /> : <Loading label="Memuat tiket…" />
         )}
       </>
     );
