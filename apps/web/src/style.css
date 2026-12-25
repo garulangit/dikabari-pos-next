@@ -2942,3 +2942,6 @@ main:has(.landing) + footer {
 .shelf .unpick{top:auto!important;bottom:52px;right:8px}
 .menu-toggle{display:none!important}
 .brand-row button{margin-left:auto}
+.chips{position:relative;z-index:10;background:var(--bg,#f7f8f7)}
+.shelf{position:relative;z-index:0}
+.shelf .unpick{z-index:1}
