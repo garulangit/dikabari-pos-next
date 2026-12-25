@@ -1,3 +1,5 @@
+import { Glyph } from "../lib/Glyph";
+import { Mode } from "../lib/Appearance";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { date, call, rp } from "../lib/api";
@@ -5,9 +7,27 @@ import { Form, Field, useLoad } from "../lib/ui";
 const [, , slug, path, token] = location.pathname.split("/");
 export function Portal() {
   return (
-    <div className="mx-auto max-w-lg stack">
+    <div className="portal">
       {path === "penawaran" ? <Offer /> : <Lookup />}
     </div>
+  );
+}
+function TrackingHeader({ shop }: { shop?: string }) {
+  return (
+    <header>
+      <div className="row">
+        <span className="shop-icon">
+          <Glyph name="store" size={24} />
+        </span>
+        <div className="grow min-w-0">
+          <p className="text-xs font-bold tracking-widest uppercase">
+            Layanan servis
+          </p>
+          <h1>{shop || slug}</h1>
+        </div>
+        <Mode />
+      </div>
+    </header>
   );
 }
 function Offer() {
@@ -15,48 +35,72 @@ function Offer() {
   const [result, set] = useState("");
   if (result)
     return (
-      <article className="card">
-        <h2>{result}</h2>Keputusan Anda sudah tercatat.
-      </article>
+      <>
+        <TrackingHeader shop={data?.shop} />
+        <article className="card">
+          <Glyph name="circle-check" />
+          <h1>{result}</h1>Keputusan Anda sudah tercatat.
+          <a className="btn" href={"/cek/" + slug}>
+            Cek status servis
+          </a>
+        </article>
+      </>
     );
-  if (!data) return <p>{error || "Memuat penawaran…"}</p>;
+  if (!data)
+    return (
+      <>
+        <TrackingHeader />
+        <p className="card">{error || "Memuat penawaran…"}</p>
+      </>
+    );
   return (
-    <Form
-      title={"Penawaran · " + data.shop}
-      submit="Kirim keputusan"
-      onSave={async (f) => {
-        const decision = f.choice === "approved" ? "approved" : "rejected";
-        await call(s.decide, { slug, token, decision, confirmed: true });
-        set(decision === "approved" ? "Biaya disetujui" : "Penawaran ditolak");
-      }}
-    >
-      <p>
-        {data.number} · {data.device}
-      </p>
-      <h3>{data.diagnosis}</h3>
-      {data.lines.map((l, i) => (
-        <p key={i}>
-          {l.name} · {l.quantity} × {rp(l.price)}
-        </p>
-      ))}
-      <b>
-        Total {rp(data.total)} · DP {rp(data.deposit)}
-      </b>
-      <small>Berlaku sampai {date(data.approval_expires_at)} WIB</small>
-      <label>
-        Keputusan
-        <select name="choice" required>
-          <option value="">Pilih keputusan</option>
-          <option value="approved">Setuju</option>
-          <option value="rejected">Tolak</option>
-        </select>
-      </label>
-      <Field
-        label="Saya telah membaca dan mengonfirmasi pilihan ini"
-        required
-        type="checkbox"
-      />
-    </Form>
+    <>
+      <TrackingHeader shop={data.shop} />
+      <Form
+        submit="Kirim keputusan"
+        onSave={async (f) => {
+          const decision = f.choice === "approved" ? "approved" : "rejected";
+          await call(s.decide, { slug, token, decision, confirmed: true });
+          set(
+            decision === "approved" ? "Biaya disetujui" : "Penawaran ditolak",
+          );
+        }}
+      >
+        <b className="row accent">
+          <Glyph name="receipt-text" size={16} />
+          {data.number}
+        </b>
+        <h1>Penawaran servis</h1>
+        <b className="muted">{data.device}</b>
+        <div className="p-4 rounded-xl bg-[var(--bg)]">
+          <h2>Hasil pemeriksaan</h2>
+          {data.diagnosis}
+        </div>
+        <h2>Rincian biaya</h2>
+        {data.lines.map((l, i) => (
+          <p key={i} className="row justify-between">
+            <span>{l.name}</span> {l.quantity} × {rp(l.price)}
+          </p>
+        ))}
+        <b>
+          Total {rp(data.total)} · DP {rp(data.deposit)}
+        </b>
+        <small>Berlaku sampai {date(data.approval_expires_at)} WIB</small>
+        <label>
+          Keputusan
+          <select name="choice" required>
+            <option value="">Pilih keputusan</option>
+            <option value="approved">Setuju</option>
+            <option value="rejected">Tolak</option>
+          </select>
+        </label>
+        <Field
+          label="Saya telah membaca dan mengonfirmasi pilihan ini"
+          required
+          type="checkbox"
+        />
+      </Form>
+    </>
   );
 }
 function Lookup() {
@@ -80,44 +124,84 @@ function Lookup() {
           : 2;
   return (
     <>
-      {!token && (
-        <Form
-          title="Lacak servis"
-          submit="Periksa"
-          onSave={async ({ number, suffix }) => {
-            set({ number, suffix });
-            return "Permintaan diproses.";
-          }}
-        >
-          <Field name="number" label="Nomor tiket" />
-          <Field
-            name="suffix"
-            label="4 digit terakhir WhatsApp"
-            inputMode="numeric"
-            pattern="[0-9]{4}"
-          />
-        </Form>
+      <TrackingHeader shop={t?.shop} />
+      {!token && !t && (
+        <section className="card">
+          <div>
+            <h1>Cek status servis</h1>
+            <p className="muted mt-2 leading-relaxed">
+              Masukkan nomor tiket pada nota dan empat angka terakhir nomor HP
+              yang terdaftar saat menyerahkan barang.
+            </p>
+          </div>
+          <Form
+            submit="Cek status servis"
+            onSave={async ({ number, suffix }) => {
+              set({ number, suffix });
+              return "Permintaan diproses.";
+            }}
+          >
+            <Field name="number" label="Nomor tiket" />
+            <Field
+              name="suffix"
+              label="4 angka terakhir nomor HP"
+              placeholder="8821"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+            />
+          </Form>
+          <p className="scan-note">
+            <Glyph name="qr-code" />
+            Punya nota dengan kode QR? Pindai untuk langsung melihat rincian
+            servis dan biaya.
+          </p>
+        </section>
       )}
-      {error}
+      {error && (
+        <p className="card" role="alert">
+          {error}
+        </p>
+      )}
       {t && (
         <section className="card">
-          <small>
-            {t.shop} / {t.number}
-          </small>
+          <b className="row accent">
+            <Glyph name="receipt-text" size={16} />
+            {t.number}
+          </b>
           <h1>
             {t.device} {t.brand} {t.model}
           </h1>
-          <strong className="notice">{s.stages[t.status]}</strong>
+          <strong className="notice row accent">
+            <Glyph name="wrench" />
+            {s.stages[t.status]}
+          </strong>
           {!["cancelled", "unrepairable"].includes(t.status) &&
             t.labels.map((l, i) => {
               const time = t.times.find((x) => stage(x.status) === i);
               return (
                 <div
                   key={i}
-                  className={i <= stage(t.status) ? "accent" : "muted"}
+                  className={
+                    i <= stage(t.status)
+                      ? "progress-step accent"
+                      : "progress-step muted"
+                  }
                 >
-                  {i <= stage(t.status) ? "●" : "○"} {l}{" "}
-                  {time && <small>{date(time.created_at)}</small>}
+                  <b>
+                    {i < stage(t.status) ? (
+                      <Glyph name="check" size={14} />
+                    ) : (
+                      i + 1
+                    )}
+                  </b>
+                  <div>
+                    {l}
+                    {time && (
+                      <small className="block mt-1">
+                        {date(time.created_at)}
+                      </small>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -138,6 +222,11 @@ function Lookup() {
           {t.phone && (
             <a className="btn" href={"https://wa.me/" + t.phone}>
               Hubungi toko
+            </a>
+          )}
+          {!token && (
+            <a className="btn" href={"/cek/" + slug}>
+              Cek tiket lain
             </a>
           )}
         </section>

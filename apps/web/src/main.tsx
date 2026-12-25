@@ -42,7 +42,7 @@ function App() {
     !location.pathname.startsWith("/cek/");
   return (
     <>
-      {!internal && (
+      {!internal && !location.pathname.startsWith("/cek/") && (
         <header className="public-header">
           <a href="/">
             <Brand />

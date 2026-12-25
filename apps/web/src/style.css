@@ -2190,3 +2190,95 @@ form:has(> .repair-grid) > button {
 .ticket-groups button svg {
   background: color-mix(in srgb, currentColor 9%, var(--panel));
 }
+main:has(.portal) {
+  width: 100%;
+  margin: 0;
+}
+.portal {
+  overflow-wrap: anywhere;
+}
+.portal header {
+  display: block;
+  background: var(--forest);
+  color: var(--paper);
+  padding: clamp(32px, 5vw, 48px) 24px 64px;
+  border: none;
+}
+.portal header .row {
+  margin: auto;
+  max-width: 464px;
+  gap: 16px;
+  flex-wrap: nowrap;
+}
+.shop-icon {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--paper) 10%, transparent);
+  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+}
+.portal header button {
+  background: none;
+  color: inherit;
+  border: none;
+}
+.portal > .card,
+.portal > form {
+  width: min(480px, 100% - 32px);
+  margin: 16px auto;
+  padding: clamp(20px, 4vw, 28px);
+}
+.portal > header + * {
+  margin-top: -40px;
+}
+.portal .card form {
+  border: 0;
+  padding: 0;
+  gap: 20px;
+}
+.portal .scan-note {
+  display: flex;
+  gap: 12px;
+  border-top: var(--stroke);
+  padding-top: 20px;
+  color: var(--muted);
+}
+.scan-note svg {
+  color: var(--accent);
+  flex: none;
+}
+.progress-step {
+  position: relative;
+  font-weight: 700;
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+.progress-step small {
+  font-weight: 500;
+  color: var(--muted);
+}
+.progress-step b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid currentColor;
+  border-radius: 100%;
+}
+.progress-step:has(+ .progress-step):before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: -16px;
+  left: 14px;
+  border-left: 1px solid currentColor;
+}
+.portal > header + :is(.card, form) {
+  position: relative;
+  margin-top: -40px;
+}
+main:has(.portal) + footer {
+  display: none;
+}
