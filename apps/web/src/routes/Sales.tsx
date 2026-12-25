@@ -423,7 +423,7 @@ export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
               {r.order_type === "takeaway" ? "Bungkus" : "Di tempat"}
             </p>
           </div>
-          {u.role === "owner" && h && r.status === "completed" && (
+          {u.permissions.refund && h && r.status === "completed" && (
             <Form
               title="Koreksi penuh"
               submit="Catat koreksi"
