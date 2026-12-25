@@ -1,6 +1,5 @@
 import { Mode } from "./lib/Appearance";
 import { Home, Legal } from "./routes/Home";
-import { Install } from "./lib/Install";
 import { Brand } from "./lib/Shell";
 import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";

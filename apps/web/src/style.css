@@ -462,14 +462,7 @@ form {
     padding: 0;
   }
 
-  .tools input {
-    width: 0;
-    padding-inline: 0.65rem;
-  }
-  .tools {
-    gap: 6px;
-  }
-}
+    }
 @media (min-width: 1024px) {
   .terminal .jump,
   .return-menu {
@@ -635,10 +628,7 @@ input[type="checkbox"]:checked:before {
   }
 }
 @media (max-width: 365px) {
-  .tools input {
-    width: 100%;
-  }
-
+  
   .tools button span {
     display: inline;
   }
@@ -1449,33 +1439,6 @@ main.internal {
   grid-template-columns: minmax(0, 1fr) 324px;
   align-items: start;
 }
-.pos-toolbar {
-  position: sticky;
-  top: 64px;
-  z-index: 3;
-  background: var(--bg);
-  padding: 4px 0;
-}
-.tools {
-  position: relative;
-  gap: 8px;
-}
-.tools input {
-  padding-left: 40px;
-  flex: 1 1 120px;
-}
-.tools > svg {
-  position: absolute;
-  left: 12px;
-  top: 14px;
-  color: var(--muted);
-}
-.tools button {
-  padding: 0 10px;
-}
-.tools button span {
-  display: none;
-}
 .chips {
   padding: 8px 0 0;
 }
@@ -1630,14 +1593,8 @@ main.internal {
   .shelf {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .tools input {
-    flex: 1 1 0;
-  }
-
-  .tools {
-    gap: 5px;
-  }
-  .tools button {
+  
+    .tools button {
     padding: 0;
   }
   .shelf article > button .accent {
@@ -1650,10 +1607,7 @@ main.internal {
   }
 }
 @media (max-width: 365px) {
-  .tools {
-    gap: 3px;
   }
-}
 @media screen and (min-width: 1024px) {
   [data-layout="side"] .workspace[data-page="Kasir"] {
     margin-left: 0;
@@ -2694,10 +2648,7 @@ main:has(.landing) + footer {
   .tools .screen-toggle {
     display: none;
   }
-  .tools input {
-    padding-right: 4px;
-  }
-  .chips button {
+    .chips button {
     padding: 0 10px;
     font-size: 13px;
   }
@@ -2971,23 +2922,51 @@ footer a:hover{color:var(--accent)}
  [data-open="false"] .sidebar nav button{min-height:40px;border-radius:10px}
  [data-open="false"] .brand img{width:28px;height:28px}
 }
-.pos-toolbar{padding:2px 0}
-.tools{gap:6px;flex-wrap:nowrap}
-.tools button{min-height:40px;height:40px;padding:0 10px;border-radius:11px;flex:0 0 auto}
-.tools button span{display:none!important}
-.tools input{height:40px;min-height:40px;border-radius:11px}
-.tools>svg{top:10px}
 .chips{padding:6px 0 2px;gap:6px}
 .chips button{min-height:34px;height:34px;padding:0 12px;font-size:.85rem;border-radius:10px}
 .chips svg{width:16px;height:16px}
-.tools>svg{left:64px;top:11px;width:18px;height:18px;pointer-events:none}
-[data-page="Kasir"] .topbar h1,[data-page="Kasir"] .connection{display:none}
-[data-page="Kasir"] .pos-toolbar{position:fixed;top:10px;left:calc(var(--rail) + 16px);right:330px;z-index:30;background:transparent;padding:0}
-[data-page="Kasir"] .pos-toolbar .chips{margin-top:14px}
-@media screen and (max-width:900px){[data-page="Kasir"] .pos-toolbar{right:190px}}
-[data-page="Kasir"] .content{padding-top:118px}
-[data-page="Kasir"] .pos-toolbar .chips{margin-top:10px}
+
+/* Header global + Kasir restruktur */
+.topbar{gap:4px}
+.topbar>button{flex:0 0 auto}
+.global-search{position:relative;flex:1 1 auto;min-width:0;max-width:560px;display:flex;align-items:center}
+.global-search>svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.global-search input{width:100%;height:40px;min-height:40px;padding-left:38px;border-radius:11px}
+.search-results{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;background:var(--panel);border:var(--stroke);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.16);padding:6px;display:grid;gap:2px;max-height:60dvh;overflow:auto}
+.search-results button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;padding:9px 10px;border-radius:9px;min-width:0}
+.search-results button small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.search-results p{padding:8px 10px;margin:0}
+.header-menu{position:relative;flex:0 0 auto}
+.header-menu .search-results{left:auto;right:0;width:260px}
+.header-menu .view-results{width:160px}
+.connection-dot{width:8px;height:8px;border-radius:50%;background:#d97706;flex:0 0 auto;margin-inline:2px}
+.connection-dot[data-online="true"]{background:#16a34a}
+.catalog-bar{display:flex;align-items:center;gap:6px;min-width:0}
+.catalog-bar .chips{flex:1 1 auto;min-width:0;overflow-x:auto;flex-wrap:nowrap;padding:2px 0;scrollbar-width:none}
+.catalog-bar .chips::-webkit-scrollbar{display:none}
+.catalog-bar .chips button{flex:0 0 auto}
+.held-btn{flex:0 0 auto;min-height:34px;height:34px;padding:0 12px;border-radius:10px;font-size:.85rem}
+.shift-btn{flex:0 0 auto;min-height:34px;height:34px;padding:0 18px;border-radius:10px;font-weight:800}
+.shelf.list{grid-template-columns:1fr;gap:6px}
+.shelf.list article{border-radius:12px}
+.shelf.list article>button:first-child{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 44px 8px 8px}
+.shelf.list img,.shelf.list .photo-placeholder{width:48px;height:48px;border-radius:9px;font-size:1rem}
+.shelf.list article>button span{padding:0}
+.shelf.list article>button .muted{position:static;background:none;padding:0;grid-column:2;font-size:.78rem}
+.shelf.list .product-price{grid-row:1;grid-column:3;white-space:nowrap}
+.shelf.list .star{top:50%;transform:translateY(-50%)}
+.shelf.list .unpick{top:50%!important;transform:translateY(-50%);right:38px}
+.catalog-list.kotak{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.catalog-list.baris{display:grid;gap:6px}
+.inventory-list.kotak{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 @media screen and (max-width:700px){
- [data-page="Kasir"] .pos-toolbar{left:calc(var(--rail) + 8px);right:8px}
- [data-page="Kasir"] .topbar .profile,[data-page="Kasir"] .topbar .mode-toggle{display:none}
+ .global-search input{padding-left:34px}
+ .topbar{padding-inline:6px}
+ .held-btn{padding:0 8px}
+}
+@media screen and (max-width:700px){
+ .topbar{gap:0}
+ .topbar>button,.header-menu>button{min-width:36px}
+ .connection-dot{display:none}
+ .global-search{flex:1 1 90px}
 }
