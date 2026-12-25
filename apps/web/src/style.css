@@ -2939,3 +2939,4 @@ main:has(.landing) + footer {
  .shelf article>button:first-child{text-align:left;align-content:start}
  .product-price{white-space:nowrap}
 }
+.shelf .unpick{top:auto!important;bottom:52px;right:8px}
