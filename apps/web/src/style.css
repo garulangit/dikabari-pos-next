@@ -974,3 +974,16 @@ input[type="checkbox"]:checked:before {
   [data-layout="side"] nav button[aria-current]{background:var(--accent);color:var(--panel);border-left:0}
   [data-layout="side"] nav button[aria-current] svg{color:var(--panel)}
 }
+
+/* Default ala referensi POS Dikabari (gambar Bos) */
+:root{--rail:248px}
+@media screen and (min-width:1050px){
+  [data-layout="side"] .rail{padding:5.2rem 1rem 1.5rem}
+  [data-layout="side"] .identity{font-size:1.05rem}
+  [data-layout="side"] nav button{font-size:.98rem;font-weight:600;min-height:52px}
+  [data-layout="side"] main{width:min(94%,1400px)}
+}
+.catalog-list{display:grid;gap:0;background:var(--panel);border:var(--stroke);border-radius:18px;overflow:hidden}
+.catalog-list article.card{border:0;border-bottom:var(--stroke);border-radius:0;grid-template-columns:minmax(220px,2fr) 1fr 1fr auto;align-items:center;padding:.9rem 1.1rem}
+.catalog-list article.card:last-child{border-bottom:0}
+@media(max-width:800px){.catalog-list article.card{grid-template-columns:1fr auto}}

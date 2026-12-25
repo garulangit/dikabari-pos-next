@@ -305,7 +305,7 @@ export function Catalog() {
         </select>
       </div>
       {error}
-      <div className="tiles">
+      <div className="catalog-list">
         {data
           ?.filter(
             (p) =>
