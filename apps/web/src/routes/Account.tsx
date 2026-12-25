@@ -310,18 +310,18 @@ export function Account({ u }: { u: s.User }) {
 export function Workspace({ u }: { u: s.User }) {
   const admin = u.role === "superadmin";
   const [page, go] = useState(
-    admin ? "Platform" : u.enabled ? "Kasir" : "Akun",
+    admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun",
   );
   const tabs = admin
     ? ["Platform", "Akun"]
     : u.enabled && u.role === "owner"
       ? [
+          "Dashboard",
           "Kasir",
           "Sif",
           "Riwayat",
           ...(u.repairs_enabled ? ["Servis"] : []),
           "Katalog",
-          "Dashboard",
           "Akun",
         ]
       : u.enabled
@@ -345,7 +345,7 @@ export function Workspace({ u }: { u: s.User }) {
         </strong>
         <nav aria-label="Menu utama">
           {tabs.flatMap((t) => [
-            ...(t === "Kasir" || t === "Platform" ? [<small className="nav-group" key={"g-" + t}>{admin ? "PLATFORM" : "TRANSAKSI"}</small>] : []),
+            ...(t === "Dashboard" || t === "Kasir" && u.role !== "owner" || t === "Platform" ? [<small className="nav-group" key={"g-" + t}>{admin ? "PLATFORM" : "TRANSAKSI"}</small>] : []),
             ...(t === "Katalog" ? [<small className="nav-group" key="g-usaha">PENGATURAN USAHA</small>] : []),
             (
             <button
