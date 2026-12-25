@@ -37,7 +37,7 @@ export async function audit(
 ) {
   await sql`insert into audit_logs(merchant_id,user_id,action,details,created_at,updated_at) values(${merchant},${user},${action},${JSON.stringify(details)}::json,now(),now())`;
 }
-type Access = "public" | "account" | "shop" | "owner" | "admin";
+type Access = "public" | "account" | "shop" | "owner" | "admin" | `perm:${string}`;
 export async function authorize(c: C, sql: Tx, access: Access) {
   const hash = await digest(getCookie(c, cookie) || "");
   const [session] =
@@ -46,7 +46,7 @@ export async function authorize(c: C, sql: Tx, access: Access) {
   const m = session.merchant_id;
   if (m) await sql`select id from merchants where id=${m} for update`;
   const [user] =
-    await sql`select u.id,u.role,u.name,u.session_version,u.merchant_id,m.name business,m.logo,m.prevent_negative,m.repairs_enabled,m.phone,m.address,m.paper_width,m.receipt_footer,m.qris_image,m.cashier_discount,
+    await sql`select u.id,u.role,u.name,u.session_version,u.merchant_id,u.permissions,m.name business,m.logo,m.prevent_negative,m.repairs_enabled,m.phone,m.address,m.paper_width,m.receipt_footer,m.qris_image,m.cashier_discount,
  coalesce(m.subscription_ends_at,m.trial_ends_at) until,
  coalesce(m.approval='approved' and m.suspended_at is null and coalesce(m.subscription_ends_at,m.trial_ends_at)>now(),false) enabled
  from users u join pos_sessions s on s.user_id=u.id and s.session_version=u.session_version
@@ -55,11 +55,15 @@ export async function authorize(c: C, sql: Tx, access: Access) {
   check(user, "Sesi tidak berlaku.", 401);
   const u = me.output.parse(user);
   check(u.role === "superadmin" ? m === null : !!m, "Akun tidak valid.", 403);
+  if (u.role === "owner")
+    u.permissions = { dashboard: true, katalog: true, stok: true, laporan: true, servis: true, diskon: true, refund: true };
   if (access !== "account")
     check(
       access === "admin"
         ? u.role === "superadmin"
-        : u.enabled && !!m && (access === "shop" || u.role === "owner"),
+        : u.enabled && !!m && (access === "shop" || u.role === "owner" ||
+            (access.startsWith("perm:") &&
+              access.slice(5).split("|").some((k) => u.permissions[k as keyof typeof u.permissions]))),
       "Akses dibatasi.",
       403,
     );
@@ -74,7 +78,7 @@ export function route<E extends Endpoint, A extends Access>(
     d: z.output<E["input"]>,
     user: A extends "public"
       ? null
-      : A extends "shop" | "owner"
+      : A extends "shop" | "owner" | `perm:${string}`
         ? User & { merchant_id: number }
         : User,
     c: C,
