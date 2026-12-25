@@ -297,9 +297,12 @@ export function price(p: Product, l: Line) {
   }
   return { price: total, options };
 }
+export const queueLabel = (n: number | null | undefined) =>
+  n ? "A" + String(n).padStart(3, "0") : null;
 export const sale = z.object({
   id,
   number: z.string(),
+  queue_number: z.number().int().positive().nullable(),
   cashier_name: z.string(),
   payment_method: method,
   order_type: z.string(),
@@ -391,6 +394,7 @@ export const terminal = endpoint(
     scope: z.string(),
     products: z.array(product),
     frequent: z.array(id),
+    next_queue: id,
   }),
 );
 export const settings = endpoint(
