@@ -253,7 +253,6 @@ export function Legal() {
           ? "Kebijakan privasi"
           : "Ketentuan layanan"}
       </h1>
-      <p className="draft">Draf untuk peninjauan staging</p>
       {location.pathname === "/privasi" ? (
         <>
           <h2>Data yang digunakan</h2>
