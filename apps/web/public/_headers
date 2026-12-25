@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api-next-pos.dikabari.my.id https://challenges.cloudflare.com; img-src 'self' data: https://api-next-pos.dikabari.my.id; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api-next-pos.dikabari.my.id https://api-pos.dikabari.my.id https://challenges.cloudflare.com; img-src 'self' data: https://api-next-pos.dikabari.my.id https://api-pos.dikabari.my.id; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: geolocation=(), microphone=(), camera=()
