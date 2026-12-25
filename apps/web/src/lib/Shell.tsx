@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as s from "@pos/shared";
-import { call, date } from "./api";
+import { call, date, rp } from "./api";
+import { useViewMode, readHistory, recordHistory, type HistoryEntry } from "./view";
 import { Action } from "./ui";
 import { Mode } from "./Appearance";
 import { Notifications } from "./Notifications";
@@ -26,6 +27,93 @@ const links: Record<string, [string, GlyphName]> = {
   Platform: ["Kelola usaha", "store"],
   Akun: ["Pengaturan", "settings"],
 };
+
+function GlobalSearch({ tabs, label, navigate, page }: { tabs: string[]; label: (id: string) => string; navigate: (id: string) => void; page: string }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [products, setProducts] = useState<s.Product[]>([]);
+  const [sales, setSales] = useState<{ id: number; total: number; customer: string | null }[]>([]);
+  useEffect(() => {
+    if (!open || q.trim().length < 2) { setProducts([]); setSales([]); return; }
+    const t = setTimeout(() => {
+      call(s.catalog, {}).then((all) => setProducts(all.filter((x) => [x.name, x.sku, x.barcode, x.category].join(" ").toLowerCase().includes(q.toLowerCase())).slice(0, 6))).catch(() => setProducts([]));
+      call(s.history, { q: q.trim().slice(0, 40) }).then((all) => setSales(all.slice(0, 5))).catch(() => setSales([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, open]);
+  const menus = q.trim() ? tabs.filter((id) => label(id).toLowerCase().includes(q.toLowerCase())) : [];
+  const jump = (id: string, term?: string) => {
+    if (term !== undefined) {
+      sessionStorage.setItem("pos-search", term);
+      dispatchEvent(new CustomEvent("pos-search", { detail: term }));
+    }
+    navigate(id); setOpen(false); setQ("");
+  };
+  return (
+    <div className="global-search">
+      <Glyph name="search" size={18} />
+      <input aria-label="Cari produk, transaksi, atau menu" placeholder="Cari produk, transaksi, menu…" value={q}
+        onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 180)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); if (page === "Kasir") dispatchEvent(new CustomEvent("pos-search", { detail: e.target.value })); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && products[0]) jump("Kasir", products[0].name); if (e.key === "Escape") setOpen(false); }} />
+      {open && q.trim().length >= 2 && (
+        <div className="search-results" role="listbox">
+          {menus.map((id) => <button key={id} onMouseDown={() => jump(id)}><Glyph name="layout-grid" size={16} /> Menu {label(id)}</button>)}
+          {products.map((x) => <button key={x.id} onMouseDown={() => jump("Kasir", x.name)}><Glyph name="package" size={16} /> {x.name} <small>{rp(x.price)} · stok {x.stock}</small></button>)}
+          {sales.map((x) => <button key={x.id} onMouseDown={() => jump("Riwayat", String(x.id))}><Glyph name="receipt-text" size={16} /> Transaksi #{x.id} <small>{rp(x.total)}{x.customer ? " · " + x.customer : ""}</small></button>)}
+          {!menus.length && !products.length && !sales.length && <p className="muted">Tidak ditemukan.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+function HistoryMenu({ navigate }: { navigate: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<HistoryEntry[]>(readHistory);
+  useEffect(() => {
+    const on = () => setList(readHistory());
+    addEventListener("pos-history", on);
+    return () => removeEventListener("pos-history", on);
+  }, []);
+  return (
+    <div className="header-menu">
+      <button aria-label="Riwayat halaman terakhir" aria-expanded={open} onClick={() => setOpen(!open)} onBlur={() => setTimeout(() => setOpen(false), 180)}>
+        <Glyph name="history" />
+      </button>
+      {open && (
+        <div className="search-results">
+          {list.length ? list.map((x) => (
+            <button key={x.page + x.at} onMouseDown={() => { navigate(x.page); setOpen(false); }}>
+              <Glyph name="history" size={16} /> {x.label}
+              <small>{new Date(x.at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</small>
+            </button>
+          )) : <p className="muted">Belum ada riwayat.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+function ViewMenu() {
+  const [mode, setMode] = useViewMode();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="header-menu">
+      <button aria-label={"Tampilan " + mode} aria-expanded={open} onClick={() => setOpen(!open)} onBlur={() => setTimeout(() => setOpen(false), 180)}>
+        <Glyph name={mode === "Kotak" ? "layout-grid" : "list"} />
+      </button>
+      {open && (
+        <div className="search-results view-results">
+          {(["Kotak", "Baris"] as const).map((m) => (
+            <button key={m} aria-pressed={mode === m} onMouseDown={() => { setMode(m); setOpen(false); }}>
+              <Glyph name={m === "Kotak" ? "layout-grid" : "list"} size={16} /> {m}
+              {mode === m && <Glyph name="check" size={16} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 export function Shell({
   u,
   page,
@@ -112,9 +200,21 @@ export function Shell({
     window.addEventListener("touchend", end, { passive: true });
     return () => { window.removeEventListener("touchstart", start); window.removeEventListener("touchmove", move); window.removeEventListener("touchend", end); };
   }, []);
+  const stack = useRef<string[]>([]);
+  const prev = useRef(page);
+  useEffect(() => {
+    if (prev.current !== page) { stack.current.push(prev.current); prev.current = page; }
+    recordHistory(page, label(page));
+  }, [page]);
   const navigate = (id: string) => {
     go(id);
     toggle(false);
+    window.scrollTo(0, 0);
+  };
+  const back = () => {
+    const target = stack.current.pop() || (u.role === "superadmin" ? "Platform" : u.role === "owner" ? "Dashboard" : "Kasir");
+    prev.current = target;
+    go(target);
     window.scrollTo(0, 0);
   };
   const status =
@@ -185,35 +285,18 @@ export function Shell({
         </div>
       </aside>
       <header className="topbar no-print">
-        <button
-          ref={trigger}
-          className="menu-toggle"
-          aria-controls="sidebar"
-          aria-label="Buka menu"
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-        >
-          <Glyph name="menu" size={24} />
+        <button className="header-back" aria-label="Kembali" onClick={back}>
+          <Glyph name="arrow-left" />
         </button>
-        <h1>{label(page)}</h1>
-        <span
-          role="status"
-          className="connection"
-          data-online={status === "Terhubung"}
-          title={status}
-        >
-          <span>{status}</span>
-        </span>
+        <GlobalSearch tabs={tabs} label={label} navigate={navigate} page={page} />
+        <span className="connection-dot" role="status" data-online={status === "Terhubung"} title={status} />
+        <HistoryMenu navigate={navigate} />
+        <ViewMenu />
+        <button aria-label="Layar penuh" onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()}>
+          <Glyph name="maximize" />
+        </button>
         <Notifications />
         <Mode />
-        <button
-          className="profile"
-          onClick={() => navigate("Akun")}
-          aria-label="Pengaturan akun"
-        >
-          <b>{u.name.slice(0, 1).toUpperCase()}</b>
-          <span>{u.name}</span>
-        </button>
       </header>
       <div className="content stack">{children}</div>
     </div>

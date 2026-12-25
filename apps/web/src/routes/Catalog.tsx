@@ -1,4 +1,5 @@
 import { Glyph } from "../lib/Glyph";
+import { useViewMode } from "../lib/view";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { base, call, encode, rp, date } from "../lib/api";
@@ -302,6 +303,7 @@ export function Catalog({
   go: (page: string) => void;
 }) {
   const { data, error, refresh } = useLoad(() => call(s.catalog, {}));
+  const [viewMode] = useViewMode();
   const [kind, setKind] = useState(""),
     [category, setCategory] = useState("");
   const [edit, open] = useState<Product | null>(),
@@ -395,7 +397,7 @@ export function Catalog({
             </label>
           </div>
           {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat stok…" />}
-          <div className="inventory-list">
+          <div className={"inventory-list " + viewMode.toLowerCase()}>
             {tracked?.map((p) => (
               <button key={p.id} onClick={() => view(p)}>
                 {p.image ? (
@@ -478,7 +480,7 @@ export function Catalog({
           </select>
         </div>
         {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat katalog…" />}
-        <div className="catalog-list">
+        <div className={"catalog-list " + viewMode.toLowerCase()}>
           {!products?.length && data && (
             <p className="empty-state">
               {data.length ? "Item tidak ditemukan" : "Produk masih kosong"}

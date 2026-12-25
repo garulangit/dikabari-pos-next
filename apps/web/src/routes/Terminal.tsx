@@ -4,6 +4,7 @@ import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
 import { Field, Form, useLoad, Loading, LoadError } from "../lib/ui";
 import { openDraftStore } from "../lib/drafts";
+import { useViewMode } from "../lib/view";
 import { Receipt, QR, OpenShift } from "./Sales";
 type Cart = {
   items: s.Line[];
@@ -159,7 +160,6 @@ function Register({
   const store = useRef<Awaited<
     ReturnType<typeof openDraftStore<Draft>>
   > | null>(null);
-  const displayDialog = useRef<HTMLDialogElement>(null);
   const paymentDialog = useRef<HTMLDialogElement>(null);
   const [cartOpen, openCart] = useState(false);
   const [draft, set] = useState<Draft>(),
@@ -170,7 +170,7 @@ function Register({
     [p, select] = useState<s.Product>(),
     [q, search] = useState(""),
     [category, filter] = useState(""),
-    [mode, view] = useState("Foto"),
+    
     [limit, more] = useState(48);
   const favKey = "fav:" + u.merchant_id + ":" + u.id;
   const [fav, star] = useState<number[]>(() =>
@@ -179,9 +179,8 @@ function Register({
   const [method, choose] = useState<"cash" | "qris">("cash"),
     [cash, tender] = useState(""),
     [verified, confirmQR] = useState(false),
-    [qrisRef, setQrisRef] = useState(""),
     [stage, setStage] = useState("");
-  const input = useRef<HTMLInputElement>(null);
+  const [mode] = useViewMode();
   useEffect(() => {
     let active = true;
     openDraftStore<Draft>(data.scope)
@@ -191,17 +190,14 @@ function Register({
         set(db.saved || { active: blank, held: [] });
       })
       .catch(() => block(true));
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "F2") {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    addEventListener("keydown", key);
+    const saved = sessionStorage.getItem("pos-search");
+    if (saved) { search(saved); sessionStorage.removeItem("pos-search"); }
+    const onSearch = (e: Event) => { search((e as CustomEvent<string>).detail); more(48); };
+    addEventListener("pos-search", onSearch);
     return () => {
       active = false;
       store.current?.close();
-      removeEventListener("keydown", key);
+      removeEventListener("pos-search", onSearch);
     };
   }, [data.scope]);
   if (failed)
@@ -353,10 +349,6 @@ function Register({
         <p>Periksa riwayat sebelum melanjutkan.</p>
       </section>
     );
-  const toggleScreen = () =>
-    document.fullscreenElement
-      ? document.exitFullscreen()
-      : document.documentElement.requestFullscreen?.();
   const filtered = data.products.filter(
     (x) =>
       [x.name, x.sku, x.barcode]
@@ -380,110 +372,7 @@ function Register({
       }}
     >
       <div className="stack">
-        <div className="pos-toolbar">
-          <div className="row tools">
-            <button aria-label="Kembali ke Dashboard" onClick={() => go("Dashboard")}><Glyph name="arrow-left" /><span>Kembali</span></button>
-            <Glyph name="search" />
-            <input
-              aria-label="Cari produk"
-              className="grow"
-              ref={input}
-              placeholder="Cari"
-              title="Cari produk atau barcode (F2)"
-              value={q}
-              onChange={(e) => {
-                search(e.target.value);
-                more(48);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  const match = filtered.find(
-                    (x) => x.sku === q.toUpperCase() || x.barcode === q,
-                  );
-                  if (match) {
-                    pick(match);
-                    search("");
-                  }
-                }
-              }}
-            />
-            <button aria-label="Sif kasir aktif" onClick={() => go("Sif")}>
-              <Glyph name="clock-3" />
-              <span>Sif</span>
-            </button>
-            <button
-              aria-label="Pesanan tersimpan"
-              onClick={() => {
-                openCart(true);
-                document
-                  .querySelector<HTMLDetailsElement>(".held")
-                  ?.setAttribute("open", "");
-              }}
-            >
-              <Glyph name="history" />
-              <span>Tersimpan</span>
-              {held.length || null}
-            </button>
-            <button
-              aria-label="Tampilan kasir"
-              onClick={() => displayDialog.current?.showModal()}
-            >
-              <Glyph name="layout-grid" />
-            </button>
-            <button
-              aria-label="Layar penuh"
-              className="screen-toggle"
-              onClick={toggleScreen}
-            >
-              <Glyph name="maximize" />
-            </button>
-            <dialog
-              ref={displayDialog}
-              aria-labelledby="display-title"
-              className="display-dialog"
-            >
-              <div className="card">
-                <div className="row justify-between">
-                  <h2 id="display-title">Tampilan kasir</h2>
-                  <button
-                    aria-label="Tutup"
-                    onClick={() => displayDialog.current?.close()}
-                  >
-                    <Glyph name="x" />
-                  </button>
-                </div>
-                {(
-                  [
-                    ["Foto", "layout-grid"],
-                    ["Ringkas", "rows-3"],
-                    ["Daftar", "list"],
-                  ] as const
-                ).map(([label, icon]) => (
-                  <button
-                    key={label}
-                    aria-pressed={mode === label}
-                    onClick={() => {
-                      view(label);
-                      displayDialog.current?.close();
-                    }}
-                  >
-                    <Glyph name={icon} />
-                    {label}
-                    {mode === label && <Glyph name="check" />}
-                  </button>
-                ))}
-                <button
-                  onClick={() => {
-                    displayDialog.current?.close();
-                    void toggleScreen();
-                  }}
-                >
-                  <Glyph name="maximize" />
-                  Layar penuh
-                </button>
-              </div>
-            </dialog>
-          </div>
+        <div className="catalog-bar">
           <div className="row chips">
             {[
               "",
@@ -520,8 +409,12 @@ function Register({
               </button>
             ))}
           </div>
+          <button className="held-btn" aria-label="Pesanan tersimpan" onClick={() => { openCart(true); document.querySelector<HTMLDetailsElement>(".held")?.setAttribute("open", ""); }}>
+            <Glyph name="history" size={16} /> Tersimpan{held.length ? " " + held.length : ""}
+          </button>
+          <button className="primary shift-btn" onClick={() => go("Sif")}>Shift</button>
         </div>
-        <div className={"shelf " + (mode === "Daftar" ? "list" : "")}>
+        <div className={"shelf " + (mode === "Baris" ? "list" : "")}>
           {filtered.slice(0, limit).map((x) => (
             <article
               key={x.id}
@@ -530,7 +423,7 @@ function Register({
               }
             >
               <button onClick={() => pick(x)}>
-                {mode === "Foto" ? (
+                {mode === "Kotak" || x.image ? (
                   x.image ? (
                     <img
                       loading="lazy"
