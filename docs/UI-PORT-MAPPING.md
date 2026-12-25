@@ -1,0 +1,31 @@
+# Pemetaan antarmuka DIKABARI POS
+
+Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tree/19d8ecbf9c03a50660bada1faea277e895a36ba5/resources/views), basis React c0112de. Nama Blade relatif terhadap resources/views dengan akhiran .blade.php, target relatif terhadap apps/web/src dengan akhiran .tsx. Setiap nama dalam kurung kurawal adalah berkas terpisah. Gaya berasal dari resources/css/{app,terminal,theme}.css dan kelas Blade.
+
+| Area | Blade | React | Status |
+|---|---|---|---|
+| Shell | components/{layout,brand,icon,theme,theme-init,messages} | main, routes/Account, lib/{Appearance,Shell,ui,Notifications} | Antre |
+| Instalasi | components/{pwa-install,pwa-update} | lib/Install | Instalasi tersedia, pemberitahuan pembaruan tidak setara |
+| Dashboard | reports/{dashboard,header,best} | routes/Reports | Antre |
+| Kasir | sales/{pos,cart,options,held,payment} | routes/Terminal | Antre |
+| Transaksi | sales/{index,table,show} | routes/Sales | Antre |
+| Sif | shifts/{index,open,show} | routes/Sales | Antre |
+| Produk | products/{index,form,options,photo} | routes/Catalog | Antre |
+| Stok | inventory/{index,show,history} | routes/Catalog | Antre |
+| Laporan | reports/{index,header,best}, sales/table | routes/Reports | Antre |
+| Pengaturan | settings/{index,business,cashiers,security,repairs,audit,plan} | routes/{Account,Sales,Workshop}, lib/Appearance | Antre |
+| Servis | repairs/{index,badge,create,customer,show,quote,payments,payment-method,receipt} | routes/Workshop | Antre |
+| Pelanggan | repairs/customers | routes/Workshop | Data pelanggan pada tiket, tanpa direktori terpisah |
+| Pelacakan | tracking/{layout,index,show,approval,decision} | routes/Portal | Antre |
+| Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Antre |
+| Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Antre |
+| Beranda | home, doodles | routes/Home | Antre |
+| Legal | legal | routes/Home | Antre |
+| Galat dan email | errors/{minimal,4xx,5xx}, auth/reset-email | — | Respons server, tanpa halaman React setara |
+| Paginasi | pagination | routes/{Account,Sales,Terminal} | API memakai batas dan kursor, tanpa nomor halaman |
+
+## Pengecualian dan bukti
+
+Pertahankan Dashboard di urutan pertama, panel kiri di HP, tema tab, mode hitam, tombol mode, notifikasi, klik langsung ke pesanan, kombinasi dari keranjang, badge kuantitas serta nota popup. Izin, data, mutasi, perhitungan dan validasi tetap mengikuti rebuild. Fitur tanpa kontrak yang sesuai tidak ditambahkan.
+
+Bukti per area menggunakan screenshot resmi docs/screenshots dari repo lama di kiri dan Chromium lokal di kanan. Lebar React 390, 980, dan 1440 piksel. Ukuran gambar sumber dapat berbeda. Periksa label status untuk cakupan masing-masing.
