@@ -247,17 +247,23 @@ export function Home({ price, trial }: { price?: number; trial?: number }) {
 }
 export function Legal() {
   return (
-    <article className="card max-w-xl mx-auto">
-      <small>Draf untuk peninjauan staging</small>
+    <article className="legal-copy">
+      <h1>
+        {location.pathname === "/privasi"
+          ? "Kebijakan privasi"
+          : "Ketentuan layanan"}
+      </h1>
+      <p className="draft">Draf untuk peninjauan staging</p>
       {location.pathname === "/privasi" ? (
         <>
-          <h1>Privasi</h1>
+          <h2>Data yang digunakan</h2>
           <p>
             Usaha menyimpan identitas akun, transaksi, nomor pelanggan, catatan
             dan foto servis untuk operasional serta rekonsiliasi. Data diproses
             melalui Cloudflare dan Supabase. Draf pesanan tersimpan terenkripsi
             pada perangkat.
           </p>
+          <h2>Akses dan permintaan data</h2>
           <p>
             Jaga kerahasiaan tautan pelacakan dan persetujuan. Hubungi pemilik
             usaha untuk koreksi data. Jangan gunakan data pelanggan asli di
@@ -266,12 +272,13 @@ export function Legal() {
         </>
       ) : (
         <>
-          <h1>Ketentuan penggunaan</h1>
+          <h2>Penggunaan akun</h2>
           <p>
             Pengguna bertanggung jawab menjaga akses akun, mencocokkan saldo sif
             dan memeriksa dana QRIS secara manual. Pembayaran membutuhkan
             koneksi internet. Periksa riwayat jika respons hilang.
           </p>
+          <h2>Pembayaran dan langganan</h2>
           <p>
             Pengelola mengaktifkan trial dan langganan secara manual. Gunakan
             lingkungan staging hanya untuk pengujian.
@@ -279,7 +286,7 @@ export function Legal() {
         </>
       )}
       <a className="btn" href="/">
-        Kembali
+        Kembali ke beranda
       </a>
     </article>
   );

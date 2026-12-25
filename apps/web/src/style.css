@@ -2615,3 +2615,33 @@ main:has(.landing) + footer {
     width: 24px;
   }
 }
+.legal-copy {
+  max-width: 768px;
+  margin: auto;
+  padding: 16px clamp(4px, 3vw, 40px) 40px;
+  font-size: 16px;
+  line-height: 28px;
+  color: var(--muted);
+  display: grid;
+  gap: 20px;
+}
+.legal-copy h1 {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 36px;
+  color: var(--ink);
+}
+.legal-copy .draft {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--brown);
+  background: color-mix(in srgb, var(--underline) 12%, var(--panel));
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.legal-copy .btn {
+  justify-self: start;
+  font-size: 14px;
+}
