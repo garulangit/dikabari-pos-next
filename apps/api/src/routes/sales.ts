@@ -1,3 +1,4 @@
+import { remaining, replay } from "../lib/ledger";
 import * as s from "@pos/shared";
 import { route, check, digest, audit, token, type API } from "../lib/router";
 import type { Tx } from "../lib/db";
@@ -35,16 +36,18 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
   const [prior] =
     await sql`select id,user_id,request_hash from sales where merchant_id=${m} and idempotency_key=${key}`;
   if (prior) {
-    check(
-      prior.user_id === u.id && prior.request_hash === hash,
-      "Kunci sudah digunakan. Periksa riwayat.",
-      409,
-    );
+    replay(u.id, hash, prior.user_id, prior.request_hash);
     return prior.id as number;
   }
   await requireShift(sql, u, d.shift_id);
   await sql`insert into pos_payment_requests(merchant_id,user_id,idempotency_key,request_hash,payload) values(${m},${u.id},${key},${hash},${data}::jsonb)`;
-  const catalog = await products(sql, m, true, t?.id);
+  const catalog = await products(
+    sql,
+    m,
+    true,
+    t?.id,
+    d.items.map((i) => i.product_id),
+  );
   let subtotal = 0;
   const rows = d.items.map((item, i) => {
     const p = catalog.find((x) => x.id === item.product_id);
@@ -67,10 +70,12 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
     );
     subtotal += value.price * item.quantity;
     if (p.track_stock) {
-      p.stock -= item.quantity;
-      check(
-        (!u.prevent_negative && !p.held) || p.stock >= p.held,
-        "Stok " + p.name + " tidak cukup.",
+      p.stock = remaining(
+        p.stock,
+        p.held,
+        item.quantity,
+        u.prevent_negative !== false,
+        p.name,
       );
     }
     return {
@@ -145,7 +150,7 @@ async function drawers(sql: Tx, u: Actor, id?: number) {
  select h.*,u.name,
  coalesce((select sum(total-deposit) from sales where merchant_id=${m} and shift_id=h.id and payment_method='cash'),0)+coalesce((select sum(amount) from repair_deposits where merchant_id=${m} and shift_id=h.id and payment_method='cash'),0) received,
  coalesce((select sum(total-deposit) from sales where merchant_id=${m} and refund_shift_id=h.id and payment_method='cash'),0)+coalesce((select sum(amount) from repair_deposits where merchant_id=${m} and refund_shift_id=h.id and payment_method='cash'),0) returned
- from shifts h join users u on u.merchant_id=h.merchant_id and u.id=h.user_id where h.merchant_id=${m} and (${u.role === "owner"} or h.user_id=${u.id}) and (${!id} or h.id=${id ?? 0}) order by h.closed_at nulls first,h.id desc limit 100)
+ from shifts h join users u on u.merchant_id=h.merchant_id and u.id=h.user_id where h.merchant_id=${m} and (${u.role === "owner"} or h.user_id=${u.id}) and (${!id} or h.id=${id ?? 0}) order by h.closed_at desc nulls first,h.id desc limit 100)
  select *,coalesce(expected_cash,opening_cash+received-returned) expected from balances order by closed_at desc nulls first,id desc`;
 }
 export function sales(app: API) {

@@ -176,6 +176,7 @@ function Register({
   const write = async (next: Draft) => {
     set(next);
     confirmQR(false);
+    tender("");
     try {
       await store.current!.write(next);
       return true;
@@ -215,6 +216,10 @@ function Register({
     active.discount;
   async function process(payment: s.Payment, lookup = false) {
     if (busy) return;
+    if (!navigator.onLine) {
+      say("Sambungkan internet untuk memeriksa atau mengirim pembayaran.");
+      return;
+    }
     lock(true);
     say("");
     try {

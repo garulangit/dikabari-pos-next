@@ -1,5 +1,12 @@
 import postgres from "postgres";
 export type Env = {
+  MAIL?: SendEmail;
+  MAIL_FROM?: string;
+  TURNSTILE_SECRET: string;
+  AUTH_LIMIT: RateLimit;
+  PUBLIC_LIMIT: RateLimit;
+  BACKUPS: R2Bucket;
+  BACKUP_KEY: string;
   DRAFT_SECRET: string;
   DB: Hyperdrive;
   FILES: R2Bucket;

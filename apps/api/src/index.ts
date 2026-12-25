@@ -1,3 +1,5 @@
+import { backup } from "./lib/backup";
+import { security } from "./lib/security";
 import { repairs } from "./routes/repairs";
 import { reports } from "./routes/reports";
 import { sales } from "./routes/sales";
@@ -25,10 +27,11 @@ app.use(
   cors({
     origin: (_, c) => c.env.WEB_ORIGIN,
     credentials: true,
-    allowHeaders: ["Content-Type"],
+    allowHeaders: ["Content-Type", "X-Turnstile"],
     allowMethods: ["GET", "POST", "OPTIONS"],
   }),
 );
+security(app);
 app.get("/api/health", async (c) =>
   c.json(
     health.parse({
@@ -70,4 +73,9 @@ app.onError((err, c) => {
     503,
   );
 });
-export default app;
+export default {
+  fetch: app.fetch,
+  async scheduled(_: ScheduledController, env: Env) {
+    await backup(env);
+  },
+};

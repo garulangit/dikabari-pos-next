@@ -269,3 +269,77 @@ button[type="submit"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.home {
+  display: grid;
+  gap: 3rem;
+  align-items: center;
+  min-height: 68vh;
+  padding-block: 2rem;
+}
+.home h1 {
+  font-size: clamp(2.6rem, 5.1vw, 5rem);
+  line-height: 1.06;
+  letter-spacing: -0.063em;
+  margin: 1.3rem 0;
+}
+.preview {
+  padding: clamp(1rem, 5vw, 5rem);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse at 85% 90%, #87da99, transparent 60%),
+    linear-gradient(145deg, #004536, #0a8c65);
+}
+.preview .card {
+  box-shadow: 0 16px 38px #002e2638;
+  transform: rotate(-2deg);
+  gap: 1.5rem;
+}
+.tile-icon {
+  background: var(--mint);
+  border-radius: 14px;
+  padding: 0.65rem;
+  font-size: 1.7rem;
+}
+@media (min-width: 850px) {
+  .home {
+    grid-template-columns: 1fr 1fr;
+    margin: 0 4%;
+  }
+}
+summary {
+  min-height: 48px;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+label,
+input,
+select,
+textarea {
+  min-width: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 500px) {
+  .row > strong:first-child {
+    flex-basis: 100%;
+  }
+  nav {
+    gap: 0.4rem;
+  }
+  nav button {
+    padding: 0.55rem 0.7rem;
+  }
+  main {
+    margin-block: 1rem;
+  }
+  .card,
+  form {
+    padding: 0.85rem;
+  }
+  .stack {
+    gap: 0.8rem;
+  }
+}

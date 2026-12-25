@@ -87,7 +87,12 @@ export function route<E extends Endpoint, A extends Access>(
     const result = await transaction(c.env, async (sql) => {
       const u = access === "public" ? null : await authorize(c, sql, access);
       return e.output.parse(
-        await fn(sql, parsed.data, u as Parameters<typeof fn>[2], c),
+        await fn(
+          sql,
+          parsed.data as z.output<E["input"]>,
+          u as Parameters<typeof fn>[2],
+          c,
+        ),
       );
     });
     return c.json(result);

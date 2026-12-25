@@ -45,7 +45,7 @@ export function files(app: API) {
             ? await sql`select photo as image from repair_tickets where merchant_id=${m} and id=${id} and ${u.repairs_enabled}`
             : await sql`select case when ${kind === "logo"} then logo else qris_image end as image from merchants where id=${m} and id=${id}`;
       check(
-        row?.image?.startsWith(`${m}/${kind}/`),
+        m && ownedImage(row?.image, m, kind),
         "Gambar tidak ditemukan.",
         404,
       );
@@ -55,9 +55,30 @@ export function files(app: API) {
     check(obj, "Gambar tidak ditemukan.", 404);
     c.header(
       "Content-Type",
-      obj.httpMetadata?.contentType || "application/octet-stream",
+      key.endsWith(".png")
+        ? "image/png"
+        : key.endsWith(".webp")
+          ? "image/webp"
+          : "image/jpeg",
     );
     c.header("Content-Security-Policy", "default-src 'none'; sandbox");
     return c.body(obj.body);
   });
+}
+// Legacy UUID file paths can be copied verbatim to private R2.
+export function ownedImage(
+  path: unknown,
+  m: number,
+  kind: Kind,
+): path is string {
+  if (typeof path !== "string") return false;
+  const [a, b, name, more] = path.split("/");
+  if (!name || more !== undefined) return false;
+  if (a === String(m) && b === kind)
+    return /^[a-f0-9]{48}\.(png|jpg|webp)$/.test(name);
+  return (
+    a === (kind === "logo" ? "logos" : kind) &&
+    b === String(m) &&
+    /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\.(jpg|png)$/i.test(name)
+  );
 }

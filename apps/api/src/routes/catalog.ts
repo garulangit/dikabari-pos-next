@@ -16,10 +16,11 @@ export async function products(
   m: number,
   owner = false,
   except?: number,
+  ids?: number[],
 ) {
   const reserved = await holds(sql, m, except);
   const rows =
-    await sql`select * from products where merchant_id=${m} and (${owner} or active and available and archived_at is null) order by name,id`;
+    await sql`select * from products where merchant_id=${m} ${ids ? sql`and id in ${sql(ids)}` : sql``} and (${owner} or active and available and archived_at is null) order by name,id`;
   return Promise.all(
     rows.map(async (p) => {
       // Match PHP json_encode, including UTF-16 escapes and slashes.

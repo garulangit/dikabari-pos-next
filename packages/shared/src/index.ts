@@ -80,11 +80,21 @@ export const staff = endpoint(
       id,
       name: z.string(),
       active: z.boolean(),
+      email: z.string().nullable(),
       username: z.string().nullable(),
     }),
   ),
 );
-export const hire = endpoint("staff/add", account.strict(), ok);
+export const hire = endpoint(
+  "staff/add",
+  account
+    .extend({
+      current: secret,
+      username: z.union([username, z.string().email().toLowerCase()]),
+    })
+    .strict(),
+  ok,
+);
 export const toggle = endpoint(
   "staff/toggle",
   z.object({ id, active: z.boolean() }).strict(),
@@ -577,7 +587,9 @@ const ticket = device.extend({
   revision: id,
   customer_id: id,
   photo: z.string().nullable(),
-  extra: z.union([z.record(z.string()), z.array(z.string())]).nullable(),
+  extra: z
+    .union([z.record(z.string(), z.string()), z.array(z.string())])
+    .nullable(),
   number: z.string(),
   status: state,
   sale_id: id.nullable(),
@@ -722,5 +734,24 @@ export const decide = endpoint(
     decision: z.enum(["approved", "rejected"]),
     confirmed: z.literal(true),
   }),
+  ok,
+);
+const email = z.string().email().max(254).toLowerCase();
+export const forgot = endpoint("forgot", z.object({ email }).strict(), ok);
+export const reset = endpoint(
+  "reset",
+  z.object({ email, token: z.string().length(48), password }).strict(),
+  ok,
+);
+export const changeStaff = endpoint(
+  "staff/change",
+  z
+    .object({
+      id,
+      name: text(80),
+      current: secret,
+      password: password.optional(),
+    })
+    .strict(),
   ok,
 );

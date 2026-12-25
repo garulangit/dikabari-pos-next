@@ -108,7 +108,7 @@ it("gates registration, isolates two owners and revokes sessions", async () => {
   expect((await post("me", {}, owner)).result.business).toBe("satu");
   await post(
     "staff/add",
-    { name: "Kasir", username: "kasir", password: pass },
+    { name: "Kasir", username: "kasir", password: pass, current: pass },
     owner,
   );
   cashier = await sign("kasir");
@@ -636,4 +636,188 @@ it("requires an owner for an unsettled deposit refund and keeps the drawer balan
   expect(
     (await board()).tickets.find((t: { id: number }) => t.id === id).deposit,
   ).toBe(0);
+});
+import { backup } from "../src/lib/backup";
+import { vi } from "vitest";
+it("checks origin, challenge hostname, action and rate before login", async () => {
+  const gate = {
+    ...env,
+    APP_ENV: "staging",
+    AUTH_LIMIT: { limit: async () => ({ success: true }) },
+    TURNSTILE_SECRET: crypto.randomUUID(),
+  } as Env;
+  const request = (origin = env.WEB_ORIGIN) =>
+    app.request(
+      "/api/login",
+      {
+        method: "POST",
+        headers: {
+          origin,
+          "X-Turnstile": crypto.randomUUID(),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ username: "satu", password: pass }),
+      },
+      gate,
+    );
+  const result = { hostname: "other.test", success: true, action: "register" };
+  const verify = vi.fn(async () => Response.json(result));
+  vi.stubGlobal("fetch", verify);
+  try {
+    expect((await request("https://other.test")).status).toBe(403);
+    expect(verify).not.toHaveBeenCalled();
+    expect((await request()).status).toBe(403);
+    result.hostname = "localhost";
+    expect((await request()).status).toBe(403);
+    result.action = "login";
+    expect((await request()).status).toBe(200);
+    gate.AUTH_LIMIT = { limit: async () => ({ success: false }) };
+    expect((await request()).status).toBe(429);
+    expect(verify).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("encrypts and reopens a tenant snapshot and media, without sessions", async () => {
+  const objects = new Map<string, Buffer>();
+  env.BACKUP_KEY = crypto.getRandomValues(Buffer.alloc(32)).toString("hex");
+  env.BACKUPS = {
+    put: async (k: string, b: Buffer) => objects.set(k, b),
+  } as unknown as R2Bucket;
+  env.FILES = {
+    get: async (k: string) => ({ arrayBuffer: async () => files.get(k) }),
+  } as unknown as R2Bucket;
+  const prefix = await backup(env);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    Buffer.from(env.BACKUP_KEY, "hex"),
+    "AES-GCM",
+    false,
+    ["decrypt"],
+  );
+  async function read(path: string) {
+    const b = Uint8Array.from(objects.get(prefix + path)!);
+    return Buffer.from(
+      await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: b.slice(0, 12),
+          additionalData: new TextEncoder().encode(prefix + path),
+        },
+        key,
+        b.slice(12),
+      ),
+    );
+  }
+  const manifest = JSON.parse((await read("manifest.json")).toString());
+  expect(manifest.parts).toHaveLength(objects.size - 1);
+  expect(JSON.stringify(manifest)).not.toContain("pos_sessions");
+  const sales = manifest.parts.filter((p: string) => p.startsWith("db/sales/"));
+  expect(sales.length).toBeGreaterThan(0);
+  expect((await read(sales[0])).toString()).toContain("DK-");
+  expect(
+    (
+      await read(manifest.parts.find((p: string) => p.startsWith("files/")))
+    ).toString("base64"),
+  ).toBe(photo);
+}, 20000);
+it("serves 40 concurrent authenticated requests over two isolated merchants", async () => {
+  const start = performance.now();
+  const rows = await Promise.all(
+    Array.from({ length: 40 }, (_, i) =>
+      post("products", {}, i % 2 ? owner : other),
+    ),
+  );
+  rows.forEach((r, i) => expect(r.result.length).toBe(i % 2 ? 2 : 0));
+  console.log(
+    "40 authenticated catalog requests (ms)",
+    Math.round(performance.now() - start),
+  );
+}, 20000);
+if (process.env.POS_TEST_BROWSER)
+  it("boots the bundled Worker with Hyperdrive emulator and private R2", async () => {
+    const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
+    const site = await (await import("./browser")).serve();
+    const worker = new Miniflare(
+      convertV4MiniflareOptions({
+        modules: true,
+        scriptPath: "dist/index.js",
+        compatibilityDate: "2026-05-01",
+        compatibilityFlags: ["nodejs_compat"],
+        hyperdrives: { DB: env.DB.connectionString },
+        r2Buckets: ["FILES"],
+        bindings: {
+          APP_ENV: "local",
+          WEB_ORIGIN: site.origin,
+          DRAFT_SECRET: env.DRAFT_SECRET,
+        },
+      }),
+    );
+    try {
+      const health = await worker.dispatchFetch("http://localhost/api/health");
+      expect(health.status).toBe(200);
+      const send = (path: string, data: unknown, cookie = "") =>
+        worker.dispatchFetch("http://localhost/api/" + path, {
+          method: "POST",
+          headers: {
+            origin: site.origin,
+            "content-type": "application/json",
+            cookie,
+          },
+          body: JSON.stringify(data),
+        });
+      const login = await send("login", { username: "satu", password: pass });
+      expect(login.status).toBe(200);
+      const cookie = login.headers.get("set-cookie")!.split(";")[0];
+      const saved = await send(
+        "products/save",
+        { ...item, sku: "workerd", photo },
+        cookie,
+      );
+      expect(saved.status).toBe(200);
+      const obj = await worker.dispatchFetch(
+        "http://localhost/api/file/products/" +
+          ((await saved.json()) as { id: number }).id,
+        { headers: { cookie } },
+      );
+      expect(Buffer.from(await obj.arrayBuffer()).toString("base64")).toBe(
+        photo,
+      );
+      await site.test(worker, pass);
+    } finally {
+      site.close();
+      await worker.dispose();
+    }
+  }, 30000);
+it("revokes email account sessions and consumes a recovery link exactly once", async () => {
+  const email = "qa@example.test";
+  await post(
+    "staff/add",
+    { username: email, name: "Lia", password: pass, current: pass },
+    owner,
+  );
+  const session = await sign(email);
+  let token = "";
+  env.MAIL_FROM = "pos@example.test";
+  env.MAIL = {
+    send: async (message: { text: string }) => {
+      token = message.text.split("#")[1];
+      return { messageId: "mock" };
+    },
+  } as unknown as SendEmail;
+  await post("forgot", { email });
+  expect(token.length).toBe(48);
+  const body = { email, password: pass + "1", token };
+  await post("reset", body);
+  await post("reset", body, "", 422);
+  await post("me", {}, session, 401);
+  await post("login", { username: email, password: body.password });
+});
+import { ownedImage } from "../src/lib/files";
+it("accepts only merchant-owned legacy UUID media keys", () => {
+  const key = "logos/9/" + crypto.randomUUID() + ".jpg";
+  expect(ownedImage(key, 9, "logo")).toBe(true);
+  expect(ownedImage(key, 8, "logo")).toBe(false);
+  expect(ownedImage(key, 9, "products")).toBe(false);
+  expect(ownedImage(key + "/../x", 9, "logo")).toBe(false);
 });

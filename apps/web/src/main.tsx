@@ -1,5 +1,7 @@
+import { Home, Legal } from "./routes/Home";
+import { Install } from "./lib/Install";
 import { Portal } from "./routes/Portal";
-import { Login, Workspace } from "./routes/Account";
+import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
 import { me } from "@pos/shared";
 import { useLoad } from "./lib/ui";
@@ -35,7 +37,8 @@ function App() {
   return (
     <>
       <header>
-        <strong>
+        <strong className="row">
+          <img className="size-9 rounded-lg" src="/icons/192.png" alt="" />
           DIKABARI <b>POS</b>
         </strong>
         <select
@@ -49,7 +52,13 @@ function App() {
         </select>
       </header>
       <main>
-        {location.pathname.startsWith("/cek/") ? (
+        {["/privasi", "/ketentuan"].includes(location.pathname) ? (
+          <Legal />
+        ) : ["/forgot-password", "/reset-password"].includes(
+            location.pathname,
+          ) ? (
+          <Recovery />
+        ) : location.pathname.startsWith("/cek/") ? (
           <Portal />
         ) : user.error ? (
           <button onClick={user.refresh}>Coba lagi · {user.error}</button>
@@ -57,14 +66,21 @@ function App() {
           "Memuat…"
         ) : user.data ? (
           <Workspace u={user.data} />
+        ) : location.pathname === "/" ? (
+          <Home plan={info} />
         ) : (
           <Login />
         )}
       </main>
-      <footer>{info}</footer>
+      <footer className="row justify-between">
+        {info}
+        <Install />
+        <div className="row">
+          <a href="/privasi">Privasi</a>
+          <a href="/ketentuan">Ketentuan</a>
+        </div>
+      </footer>
     </>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
-if (import.meta.env.PROD && "serviceWorker" in navigator)
-  void navigator.serviceWorker.register("/sw.js");

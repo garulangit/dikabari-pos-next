@@ -17,6 +17,71 @@ export async function verify(sql: Tx, u: s.User, current: string) {
   check(await compare(current, r.password), "Kata sandi salah.");
 }
 export function auth(app: API) {
+  route(app, s.forgot, "public", async (sql, d, _, c) => {
+    const mail = c.env.MAIL,
+      from = c.env.MAIL_FROM;
+    check(mail && from, "Pemulihan email belum dikonfigurasi.");
+    const [u] =
+      await sql`select id,merchant_id from users where email=${d.email} and active for update`;
+    if (u) {
+      const secret = token();
+      const rows =
+        await sql`insert into password_reset_tokens(email,token,created_at) values(${d.email},${await digest(secret)},now()) on conflict(email) do update set token=excluded.token,created_at=now() where password_reset_tokens.created_at<now()-interval '1 minute'`;
+      if (rows.count) {
+        const url = c.env.WEB_ORIGIN + "/reset-password#" + secret;
+        try {
+          await mail.send({
+            from,
+            to: d.email,
+            subject: "Pulihkan akun DIKABARI POS",
+            text:
+              "Buka tautan berikut dalam 60 menit untuk mengganti kata sandi. Abaikan jika Anda tidak memintanya.\n" +
+              url,
+          });
+          await audit(sql, u.merchant_id, null, "account.reset_requested", {
+            id: u.id,
+          });
+        } catch {
+          console.error("Email recovery unavailable");
+        }
+      }
+    }
+    return { ok: true };
+  });
+  route(app, s.reset, "public", async (sql, d, _, c) => {
+    const [u] =
+      await sql`select id,merchant_id from users where email=${d.email} and active for update`;
+    check(
+      u &&
+        (
+          await sql`delete from password_reset_tokens where email=${d.email} and token=${await digest(d.token)} and created_at>now()-interval '60 minutes'`
+        ).count,
+      "Tautan salah atau kedaluwarsa.",
+    );
+    await sql`update users set password=${await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12)},session_version=session_version+1,updated_at=now() where id=${u.id} and merchant_id is not distinct from ${u.merchant_id}`;
+    await audit(sql, u.merchant_id, u.id, "account.reset");
+    return { ok: true };
+  });
+  route(app, s.changeStaff, "owner", async (sql, d, u, c) => {
+    await verify(sql, u, d.current);
+    const patch = d.password
+      ? {
+          name: d.name,
+          password: await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12),
+        }
+      : { name: d.name };
+    const [r] =
+      await sql`update users set ${sql(patch)},session_version=session_version+1,updated_at=now() where merchant_id=${u.merchant_id} and id=${d.id} and role='cashier' returning email`;
+    check(r, "Kasir tidak ditemukan.", 404);
+    if (r.email)
+      await sql`delete from password_reset_tokens where email=${r.email}`;
+    await audit(sql, u.merchant_id, u.id, "staff.updated", {
+      id: d.id,
+      passwordChanged: !!d.password,
+    });
+    return { ok: true };
+  });
+
   route(app, s.register, "public", async (sql, d, _, c) => {
     const pass = await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12);
     const [m] =
@@ -63,6 +128,8 @@ export function auth(app: API) {
   route(app, s.change, "account", async (sql, d, u) => {
     await verify(sql, u, d.current);
     await sql`update users set password=${await hash(d.password, 12)},session_version=session_version+1,updated_at=now() where id=${u.id} and merchant_id is not distinct from ${u.merchant_id}`;
+    check(d.current !== d.password, "Gunakan kata sandi berbeda.");
+    await sql`delete from password_reset_tokens where email=(select email from users where id=${u.id} and merchant_id is not distinct from ${u.merchant_id})`;
     await audit(sql, u.merchant_id, u.id, "account.password");
     return { ok: true };
   });
@@ -78,11 +145,13 @@ export function auth(app: API) {
     s.staff,
     "owner",
     async (sql, _, u) =>
-      sql`select id,name,username,active from users where merchant_id=${u.merchant_id} and role='cashier' order by name`,
+      sql`select id,name,username,email,active from users where merchant_id=${u.merchant_id} and role='cashier' order by name`,
   );
   route(app, s.hire, "owner", async (sql, d, u, c) => {
+    await verify(sql, u, d.current);
+    const email = d.username.includes("@");
     const [r] =
-      await sql`insert into users(merchant_id,role,name,username,password,created_at,updated_at) values(${u.merchant_id},'cashier',${d.name},${d.username},${await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12)},now(),now()) returning id`;
+      await sql`insert into users(merchant_id,role,name,username,email,password,created_at,updated_at) values(${u.merchant_id},'cashier',${d.name},${email ? null : d.username},${email ? d.username : null},${await hash(d.password, c.env.APP_ENV === "test" ? 4 : 12)},now(),now()) returning id`;
     await audit(sql, u.merchant_id, u.id, "staff.add", { id: r.id });
     return { ok: true };
   });

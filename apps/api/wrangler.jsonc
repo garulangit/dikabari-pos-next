@@ -5,23 +5,69 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-05-01",
   "compatibility_flags": ["nodejs_compat"],
-  "vars":{"APP_ENV":"local","WEB_ORIGIN":"http://localhost:5173"},
-  "hyperdrive":[{"binding":"DB","id":"00000000000000000000000000000000"}],
-  "r2_buckets":[{"binding":"FILES","bucket_name":"local-files"}],
+  "vars": { "APP_ENV": "local", "WEB_ORIGIN": "http://localhost:5173" },
+  "hyperdrive": [{ "binding": "DB", "id": "00000000000000000000000000000000" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "local-files" }],
   "env": {
     "staging": {
+      "send_email": [{ "name": "MAIL" }],
+      "ratelimits": [
+        {
+          "name": "AUTH_LIMIT",
+          "namespace_id": "7001",
+          "simple": { "limit": 8, "period": 60 },
+        },
+        {
+          "name": "PUBLIC_LIMIT",
+          "namespace_id": "7002",
+          "simple": { "limit": 12, "period": 60 },
+        },
+      ],
+      "limits": { "cpu_ms": 30000 },
+      "triggers": { "crons": ["0 18 * * *"] },
       "name": "pos-dikabari-api-staging",
-      "routes": [{ "pattern": "api-next-pos.dikabari.my.id", "custom_domain": true }],
+      "routes": [
+        { "pattern": "api-next-pos.dikabari.my.id", "custom_domain": true },
+      ],
       "hyperdrive": [{ "binding": "DB", "id": "ISI_ID_HYPERDRIVE_STAGING" }],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "dikabari-pos-staging" }],
-      "vars": { "APP_ENV": "staging","WEB_ORIGIN":"https://next-pos.dikabari.my.id" }
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "dikabari-pos-staging" },
+        { "binding": "BACKUPS", "bucket_name": "dikabari-pos-staging-backups" },
+      ],
+      "vars": {
+        "APP_ENV": "staging",
+        "WEB_ORIGIN": "https://next-pos.dikabari.my.id",
+      },
     },
     "production": {
+      "send_email": [{ "name": "MAIL" }],
+      "ratelimits": [
+        {
+          "name": "AUTH_LIMIT",
+          "namespace_id": "7003",
+          "simple": { "limit": 8, "period": 60 },
+        },
+        {
+          "name": "PUBLIC_LIMIT",
+          "namespace_id": "7004",
+          "simple": { "limit": 12, "period": 60 },
+        },
+      ],
+      "limits": { "cpu_ms": 30000 },
+      "triggers": { "crons": ["0 18 * * *"] },
       "name": "pos-dikabari-api",
-      "routes": [{ "pattern": "api-pos.dikabari.my.id", "custom_domain": true }],
+      "routes": [
+        { "pattern": "api-pos.dikabari.my.id", "custom_domain": true },
+      ],
       "hyperdrive": [{ "binding": "DB", "id": "ISI_ID_HYPERDRIVE_PRODUKSI" }],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "dikabari-pos-prod" }],
-      "vars": { "APP_ENV": "production","WEB_ORIGIN":"https://pos.dikabari.my.id" }
-    }
-  }
+      "r2_buckets": [
+        { "binding": "FILES", "bucket_name": "dikabari-pos-prod" },
+        { "binding": "BACKUPS", "bucket_name": "dikabari-pos-prod-backups" },
+      ],
+      "vars": {
+        "APP_ENV": "production",
+        "WEB_ORIGIN": "https://pos.dikabari.my.id",
+      },
+    },
+  },
 }

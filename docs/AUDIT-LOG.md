@@ -46,3 +46,22 @@ CI fase 5 sukses 51723225447. Tiket dan teknisi dibatasi merchant. Portal hanya 
 - qrcode.react (148 KiB)
 
 Empat perintah hijau, 7 API + 3 web, lalu 8 API termasuk Chromium. Tes alur API PostgreSQL: penerimaan ulang identik, foto (perbaiki ekspektasi 403 menjadi 404 karena objek tak terlihat, pastikan 200 pemilik), penawaran revisi lama dan keputusan ganda ditolak, stok terpesan tidak dapat dijual, DP tunai Rp5.000 + QRIS Rp5.000, replay pelunasan, serah terima, garansi, pembalikan utuh. DP sebelum pelunasan hanya dapat dikembalikan pemilik, saldo kembali semula meskipun dicoba dua kali. npm audit menemukan advisori Zod dan runner uji kit, tindak lanjut fase 7.
+
+## 7 · Pengerasan
+
+CI fase 6 sukses 51723957284. Jalankan npm ci --no-fund, npm audit, npm run typecheck, npm run lint, npm test dan npm run build. Semua lolos lokal, 0 advisori, 14 tes API/unit dan 3 web. Sesudah build, POS_TEST_BROWSER=/usr/bin/chromium npm test -w apps/api menjalankan 16 tes termasuk dua tambahan. Total 19 tes unik pada versi akhir. CI checkout bersih menjalankan tes dasar dan rangkaian Chrome pasca-build. Lihat Actions untuk status tepat pada SHA yang ditinjau.
+
+- Tes HTTP memastikan origin ditolak sebelum verifikasi, Turnstile memeriksa hostname dan action, dan rate limiter menolak dengan 429. Binding Turnstile, email dan limiter disimulasikan. Verifikasi password pemilik untuk kasir dan QRIS, reset akun email sekali pakai dengan invalidasi sesi. Demo menggunakan password acak serta data sintetis dan menonaktifkan Turnstile lokal.
+- Uji 40 permintaan katalog bersamaan dengan dua merchant melalui Hono dan PostgreSQL lokal, seluruh hasil sesuai merchant. Contoh durasi 203 ms pada run verbose, bukan SLA cloud. Tes unit tambahan untuk reservasi dan pengguna/hash saat replay. Miniflare memerlukan convertV4MiniflareOptions pada versi 5. Setelah perbaikan, workerd menjalankan bundel, login, Hyperdrive emulasi dan baca-tulis objek R2. Uji Chromium melalui server HTTP lokal mencakup cookie login, nota QR, reload tema, navigasi offline dan cache terbatas aset publik. Startup Vite dan npm run demo juga diverifikasi melalui login superadmin.
+- Cron harian, ekspor per merchant dan data platform global terpisah. Uji ekspor ke simulasi R2, baca manifest, dekripsi sampel transaksi dan media, pastikan sesi tidak dicadangkan. Kunci media UUID Laravel didukung tanpa mengubah DB. R2 memerlukan salinan objek yang sesuai. Objek tak terpetakan menghentikan backup sebelum manifest. Tidak ada tes pada akun eksternal atau pemulihan DB penuh.
+- Review diff dan pola kredensial bersih, tidak ada file dihapus. SQL dinamis hanya nama tabel dari daftar tetap atau field terpilih oleh Zod. Nilai berparameter. SQL mentah terbatas file fixture/migrasi tetap pada cluster sementara. Pengecualian kueri merchant untuk identitas akun dan pemulihan email, platform, kontrol admin, pemilihan toko publik dan snapshot sistem. Klien toko tidak dapat menentukan merchant_id. Audit login, mutasi dan pembayaran disimpan di database.
+- Miniflare menjadi dependensi dev langsung untuk menguji runtime dan demo. Upgrade Zod ke 4.6.7 dan Vitest ke 5.1.2 memperbaiki advisori versi kit. ESLint 9 masih mengeluarkan peringatan deprekasi. Versi terselesaikan lengkap di package-lock.json.
+- miniflare (23764 KiB)
+- zod (8380 KiB)
+- vitest (3132 KiB)
+
+### Batas dan keputusan
+
+- Local dan test tidak menggunakan akun Cloudflare atau Supabase. Belum ada pengesahan skema live, jaringan staging, provider email, widget sungguhan, perangkat POS atau cutover. Lihat STAGING.md. Tidak ada main pada remote awal. GitHub menjadikan branch rebuild sebagai HEAD awal.
+- UI menyebut kasir, database memakai cashier. Uang dan aturan DP mengikuti kode layanan lama. Periode memakai WIB, penyimpanan UTC. Sesi baru berlaku 12 jam dan penggantian password meminta login ulang. Gambar diunggah utuh maksimal 2 MB, belum ada pembuatan thumbnail server 320 px atau penghapusan metadata otomatis. Ukur dampak katalog besar. Gunakan foto uji tanpa informasi sensitif di metadata.
+- Antrean servis dan laporan menarik data dalam memori. Mutasi dan pembacaan privat mengunci merchant untuk konsistensi. Uji volume realistis, biaya bcrypt dan batas cron sebelum memperluas akses. Periksa bahasa dan tampilan terhadap perangkat asli. Halaman hukum masih draf. Bukti lokal dan CI tidak membuktikan kesetaraan semua jalur Laravel.

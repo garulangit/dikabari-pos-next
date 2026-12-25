@@ -16,19 +16,23 @@ export class Failure extends Error {
 export async function call<E extends Endpoint>(
   e: E,
   data: z.input<E["input"]>,
+  challenge?: string,
 ): Promise<z.output<E["output"]>> {
   if (!e.input.safeParse(data).success)
     throw new Failure("Periksa kembali isian.", 422);
   const response = await fetch(base + e.path, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(challenge ? { "X-Turnstile": challenge } : {}),
+    },
     body: JSON.stringify(data),
   });
   const result = await response.json();
   if (!response.ok)
     throw new Failure(ApiError.parse(result).error.message, response.status);
-  return e.output.parse(result);
+  return e.output.parse(result) as z.output<E["output"]>;
 }
 export const rp = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
 export const date = (s: string) =>

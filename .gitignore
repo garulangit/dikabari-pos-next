@@ -6,3 +6,6 @@ dist/
 .env.*
 !.env.example
 *.log
+.dev.vars.*
+*.pem
+*.key

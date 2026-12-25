@@ -1,6 +1,6 @@
 # Fase Rebuild DIKABARI POS (Cloudflare + Supabase)
 
-Status: 🧪 diuji lokal, menunggu CI dan staging · ⬜ belum · 🔄 jalan · ✅ lolos audit lead
+Status: 🧪 diuji lokal, perlu verifikasi staging dan audit lead · ⬜ belum · 🔄 jalan · ✅ lolos audit lead
 
 - 🧪 Fase 1 — Fondasi: monorepo, CI, API health, web shell + tema + PWA,
   kontrak shared, koneksi DB staging.
@@ -13,5 +13,10 @@ Status: 🧪 diuji lokal, menunggu CI dan staging · ⬜ belum · 🔄 jalan · 
   panel superadmin.
 - 🧪 Fase 6 — Servis: tiket, foto privat, nota QR, tracking publik,
   persetujuan biaya, DP/pelunasan, garansi.
-- ⬜ Fase 7 — Pengerasan: Turnstile, rate limit, backup, uji beban,
+- 🧪 Fase 7 — Pengerasan: Turnstile, rate limit, backup, uji beban,
   daftar periksa go-live.
+
+Lihat [bukti dan batas pengujian](AUDIT-LOG.md) dan [prosedur staging](STAGING.md).
+Fase 1 menggunakan emulator Hyperdrive untuk pengujian akhir. Koneksi ke
+Supabase staging dan pemeriksaan perangkat fisik menunggu lead. Penanda
+lolos audit lead hanya diberikan sesudah review.
