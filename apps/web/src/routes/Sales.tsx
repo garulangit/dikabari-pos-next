@@ -319,6 +319,7 @@ export function Receipt({
     u.business,
     u.address,
     u.phone,
+    s.queueLabel(r.queue_number) ? "ANTRIAN " + s.queueLabel(r.queue_number) : "",
     r.number,
     date(r.created_at),
     r.cashier_name,
@@ -411,7 +412,7 @@ export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
                   ? "Dibatalkan"
                   : "Dikembalikan"}
             </h2>
-            <b>{r.number}</b>
+            <b>{s.queueLabel(r.queue_number) ? "Antrian " + s.queueLabel(r.queue_number) + " · " : ""}{r.number}</b>
             <small>
               {date(r.created_at)} · {r.cashier_name}
             </small>
@@ -528,7 +529,7 @@ export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
               {data?.map((a) => (
                 <tr key={a.id}>
                   <td>
-                    <b>{a.number}</b>
+                    <b>{s.queueLabel(a.queue_number) ? s.queueLabel(a.queue_number) + " · " : ""}{a.number}</b>
                     <small>{date(a.created_at)}</small>
                   </td>
                   <td>{a.cashier_name}</td>
