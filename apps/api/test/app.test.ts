@@ -322,16 +322,19 @@ if (process.env.POS_TEST_BROWSER)
       const click = (name: string) =>
         page.getByRole("button", { name, exact: true }).click();
       await page.getByText("Kopi", { exact: true }).click();
+      await page.locator(".jump").click();
       await click("Kombinasi");
       await page.getByLabel("Varian").selectOption("0");
       await click("Tambah ke pesanan");
-      await page.getByRole("button", {name:"Kurangi jumlah"}).click();
+      await page.getByRole("button", { name: "Kurangi jumlah" }).click();
       await click("Tahan");
       await page.waitForTimeout(150);
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
-      await page.getByText(/Tertahan/).click();
+      await page.getByLabel("Pesanan tersimpan").click();
+      await page.getByText(/Tertahan/).waitFor();
       await page.getByText(/Lanjut 1/).click();
+      await page.locator(".checkout").click();
       await click("Pas");
       await click("Bayar Rp12.000");
       await page.getByText(/belum pasti/).waitFor();

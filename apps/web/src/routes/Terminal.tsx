@@ -1,3 +1,4 @@
+import { Glyph } from "../lib/Glyph";
 import { Icon } from "../lib/Appearance";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
@@ -22,7 +23,7 @@ function Options({
   cancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 overlay z-30 overflow-auto p-5">
+    <div className="fixed inset-0 overlay z-50 overflow-auto p-5">
       <Form
         title={p.name + " · " + rp(p.price)}
         submit="Tambah ke pesanan"
@@ -129,6 +130,8 @@ function Register({
   const store = useRef<Awaited<
     ReturnType<typeof openDraftStore<Draft>>
   > | null>(null);
+  const paymentDialog = useRef<HTMLDialogElement>(null);
+  const [cartOpen, openCart] = useState(false);
   const [draft, set] = useState<Draft>(),
     [failed, block] = useState(false),
     [notice, say] = useState(""),
@@ -206,7 +209,9 @@ function Register({
       items:
         same >= 0
           ? active.items.map((x, i) =>
-              i === same ? { ...x, quantity: Math.min(999, x.quantity + l.quantity) } : x,
+              i === same
+                ? { ...x, quantity: Math.min(999, x.quantity + l.quantity) }
+                : x,
             )
           : [...active.items, l],
     });
@@ -232,6 +237,7 @@ function Register({
       stale: !value || product?.catalog_key !== l.catalog_key,
     };
   });
+  const count = active.items.reduce((n, l) => n + l.quantity, 0);
   const total =
     lines.reduce((n, x) => n + (x.value?.price || 0) * x.l.quantity, 0) -
     active.discount;
@@ -269,7 +275,19 @@ function Register({
       lock(false);
     }
   }
-  if (r) return (<div className="fixed inset-0 overlay z-40 overflow-auto p-4" role="dialog" aria-modal="true" aria-label="Nota pembayaran"><div className="receipt-pop"><Receipt r={r} u={u} done={() => show(undefined)} /></div></div>);
+  if (r)
+    return (
+      <div
+        className="fixed inset-0 overlay z-40 overflow-auto p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Nota pembayaran"
+      >
+        <div className="receipt-pop">
+          <Receipt r={r} u={u} done={() => show(undefined)} />
+        </div>
+      </div>
+    );
   if (pending)
     return (
       <section className="card">
@@ -303,51 +321,83 @@ function Register({
             : x.category === category)),
   );
   return (
-    <div className="terminal">
+    <div
+      className="terminal"
+      data-cart={cartOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !p && !paymentDialog.current?.open)
+          openCart(false);
+      }}
+    >
       <div className="stack">
-        <div className="row tools">
-          <input
-            aria-label="Cari produk"
-            className="grow"
-            ref={input}
-            placeholder="Cari nama, SKU atau pindai · F2"
-            value={q}
-            onChange={(e) => {
-              search(e.target.value);
-              more(48);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                const match = filtered.find(
-                  (x) => x.sku === q.toUpperCase() || x.barcode === q,
-                );
-                if (match) {
-                  pick(match);
-                  search("");
+        <div className="pos-toolbar">
+          <div className="row tools">
+            <Glyph name="search" />
+            <input
+              aria-label="Cari produk"
+              className="grow"
+              ref={input}
+              placeholder="Cari produk atau barcode"
+              title="Cari produk atau barcode (F2)"
+              value={q}
+              onChange={(e) => {
+                search(e.target.value);
+                more(48);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const match = filtered.find(
+                    (x) => x.sku === q.toUpperCase() || x.barcode === q,
+                  );
+                  if (match) {
+                    pick(match);
+                    search("");
+                  }
                 }
+              }}
+            />
+            <button aria-label="Sif kasir aktif" onClick={() => go("Sif")}>
+              <Glyph name="clock-3" />
+            </button>
+            <button
+              aria-label="Pesanan tersimpan"
+              onClick={() => {
+                openCart(true);
+                document
+                  .querySelector<HTMLDetailsElement>(".held")
+                  ?.setAttribute("open", "");
+              }}
+            >
+              <Glyph name="history" />
+              {held.length || null}
+            </button>
+            <select
+              aria-label="Tampilan"
+              onChange={(e) => view(e.target.value)}
+            >
+              <option>Foto</option>
+              <option>Ringkas</option>
+              <option>Daftar</option>
+            </select>
+            <button
+              aria-label="Layar penuh"
+              onClick={() =>
+                document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen?.()
               }
-            }}
-          />
-          <select aria-label="Tampilan" onChange={(e) => view(e.target.value)}>
-            <option>Foto</option>
-            <option>Ringkas</option>
-            <option>Daftar</option>
-          </select>
-          <button
-            aria-label="Layar penuh"
-            onClick={() =>
-              document.fullscreenElement
-                ? document.exitFullscreen()
-                : document.documentElement.requestFullscreen?.()
-            }
-          >
-            <Icon name="penuh" />
-            <span>Layar penuh</span>
-          </button>
-        </div>
-        <div className="row chips">
-          {["", "*", "+", ...new Set(data.products.map((x) => x.category))].map(
-            (x) => (
+            >
+              <Icon name="penuh" />
+              <span>Layar penuh</span>
+            </button>
+          </div>
+          <div className="row chips">
+            {[
+              "",
+              "*",
+              "+",
+              ...new Set(data.products.map((x) => x.category)),
+            ].map((x) => (
               <button
                 aria-pressed={category === x}
                 className={category === x ? "primary" : ""}
@@ -374,12 +424,17 @@ function Register({
                     ? "Sering dijual"
                     : x || "Semua"}
               </button>
-            ),
-          )}
+            ))}
+          </div>
         </div>
         <div className={"shelf " + (mode === "Daftar" ? "list" : "")}>
           {filtered.slice(0, limit).map((x) => (
-            <article key={x.id} className={active.items.some((i) => i.product_id === x.id) ? "in-cart" : ""}>
+            <article
+              key={x.id}
+              className={
+                active.items.some((i) => i.product_id === x.id) ? "in-cart" : ""
+              }
+            >
               <button onClick={() => pick(x)}>
                 {mode === "Foto" ? (
                   x.image ? (
@@ -397,7 +452,18 @@ function Register({
                 ) : (
                   <div className="h-12" />
                 )}
-                <span>{x.name}{active.items.filter((i) => i.product_id === x.id).reduce((n, i) => n + i.quantity, 0) > 0 && <b className="cart-badge">{active.items.filter((i) => i.product_id === x.id).reduce((n, i) => n + i.quantity, 0)}</b>}</span>
+                <span>
+                  {x.name}
+                  {active.items
+                    .filter((i) => i.product_id === x.id)
+                    .reduce((n, i) => n + i.quantity, 0) > 0 && (
+                    <b className="cart-badge">
+                      {active.items
+                        .filter((i) => i.product_id === x.id)
+                        .reduce((n, i) => n + i.quantity, 0)}
+                    </b>
+                  )}
+                </span>
                 <span className="accent">{rp(x.price)}</span>
                 {x.track_stock && (
                   <span className="muted">Stok {x.stock - x.held}</span>
@@ -437,26 +503,28 @@ function Register({
         {limit < filtered.length && (
           <button onClick={() => more(limit + 48)}>Tampilkan lagi</button>
         )}
-        <a href="#pesanan" className="btn primary sticky jump">
-          Pesanan · {rp(total)}
-        </a>
+        <button className="primary jump" onClick={() => openCart(true)}>
+          Pesanan · {count} item <strong>{rp(total)}</strong>
+        </button>
       </div>
       {p && <Options p={p} add={add} cancel={() => select(undefined)} />}
       <aside className="basket card" id="pesanan">
         <div className="row justify-between">
           <h2 className="row">
             <Icon name="tas" />
-            Pesanan
+            <span>Pesanan</span>
+            <b className="badge">{count}</b>
           </h2>
           <button
-            disabled={!lines.length || held.length >= 20}
-            onClick={() => write({ held: [...held, active], active: blank })}
+            className="return-menu"
+            aria-label="Kembali ke menu"
+            onClick={() => openCart(false)}
           >
-            Tahan
+            <Glyph name="x" />
           </button>
         </div>
         {held.length > 0 && (
-          <details>
+          <details className="held">
             <summary>Tertahan ({held.length}/20)</summary>
             {held.map((cart, i) => (
               <button
@@ -525,100 +593,147 @@ function Register({
             </div>
           );
         })}
-        <details>
-          <summary>Lainnya · Diskon {rp(active.discount)}</summary>
-          <Field
-            type="number"
-            label="Diskon rupiah"
-            value={active.discount}
-            onChange={(e) => change({ discount: +e.target.value })}
-          />
-          <select
-            aria-label="Jenis pesanan"
-            value={active.order_type}
-            onChange={(e) =>
-              change({ order_type: e.target.value as Cart["order_type"] })
-            }
+        <div className="cart-actions">
+          {" "}
+          <button
+            disabled={!lines.length || held.length >= 20}
+            onClick={() => write({ held: [...held, active], active: blank })}
           >
-            <option value="takeaway">Bungkus</option>
-            <option value="dine_in">Di tempat</option>
-          </select>
-        </details>
+            Tahan
+          </button>
+          <details>
+            <summary>Lainnya · Diskon {rp(active.discount)}</summary>
+            <Field
+              type="number"
+              label="Diskon rupiah"
+              value={active.discount}
+              onChange={(e) => change({ discount: +e.target.value })}
+            />
+            <select
+              aria-label="Jenis pesanan"
+              value={active.order_type}
+              onChange={(e) =>
+                change({ order_type: e.target.value as Cart["order_type"] })
+              }
+            >
+              <option value="takeaway">Bungkus</option>
+              <option value="dine_in">Di tempat</option>
+            </select>
+          </details>
+        </div>
         <h2 className="total">
           Total <span>{rp(total)}</span>
         </h2>
-        <div className="row">
-          {(["cash", "qris"] as const).map((x) => (
-            <button
-              aria-pressed={x === method}
-              className={x === method ? "primary" : ""}
-              key={x}
-              onClick={() => {
-                choose(x);
-                confirmQR(false);
-              }}
-            >
-              {x === "cash" ? "Tunai" : "QRIS"}
-            </button>
-          ))}
-        </div>
-        {method === "cash" ? (
-          <>
-            <Field
-              type="number"
-              label="Uang diterima"
-              value={cash}
-              onChange={(e) => tender(e.target.value)}
-            />
-            <div className="row">
-              {[total, 20000, 50000, 100000]
-                .filter((x, i) => !i || x > total)
-                .map((x, i) => (
-                  <button key={i} onClick={() => tender(String(x))}>
-                    {i ? rp(x) : "Pas"}
-                  </button>
-                ))}
-            </div>
-            <p>Kembali {rp(Math.max(0, +cash - total))}</p>
-          </>
-        ) : (
-          <>
-            <QR u={u} />
-            <Field
-              type="checkbox"
-              label="Dana sudah masuk di aplikasi QRIS toko"
-              checked={verified}
-              onChange={(e) => confirmQR(e.target.checked)}
-            />
-          </>
-        )}
+        <button
+          aria-label="Buka pembayaran"
+          className="primary checkout"
+          disabled={
+            !lines.length || total < 1 || busy || lines.some((x) => x.stale)
+          }
+          onClick={() => paymentDialog.current?.showModal()}
+        >
+          Bayar <span>{rp(total)}</span>
+        </button>
         {notice && (
           <p role="alert" className="notice">
             {notice}
           </p>
         )}
-        <button
-          className="primary pay"
-          disabled={
-            busy ||
-            total < 1 ||
-            lines.some((x) => x.stale) ||
-            (method === "cash" ? +cash < total : !verified)
-          }
-          onClick={() =>
-            process({
-              ...active,
-              payment_method: method,
-              paid: method === "cash" ? +cash : 0,
-              qris_confirmed: verified,
-              shift_id: data.shift,
-              idempotency_key: crypto.randomUUID(),
-            })
-          }
+        <dialog
+          ref={paymentDialog}
+          className="pay-dialog"
+          aria-label="Pembayaran"
+          onCancel={(e) => {
+            if (busy) e.preventDefault();
+          }}
         >
-          Bayar {rp(total)}
+          <div className="stack">
+            <div className="pay-title">
+              Total pembayaran · {count} item<h2>{rp(total)}</h2>
+              <button
+                disabled={busy}
+                aria-label="Tutup pembayaran"
+                onClick={() => paymentDialog.current?.close()}
+              >
+                <Glyph name="x" />
+              </button>
+            </div>
+            <div className="row methods">
+              {(["cash", "qris"] as const).map((x) => (
+                <button
+                  aria-pressed={x === method}
+                  className={x === method ? "primary" : ""}
+                  key={x}
+                  onClick={() => {
+                    choose(x);
+                    confirmQR(false);
+                  }}
+                >
+                  {x === "cash" ? "Tunai" : "QRIS"}
+                </button>
+              ))}
+            </div>
+            {method === "cash" ? (
+              <>
+                <Field
+                  type="number"
+                  label="Uang diterima"
+                  value={cash}
+                  onChange={(e) => tender(e.target.value)}
+                />
+                <div className="row">
+                  {[total, 20000, 50000, 100000]
+                    .filter((x, i) => !i || x > total)
+                    .map((x, i) => (
+                      <button key={i} onClick={() => tender(String(x))}>
+                        {i ? rp(x) : "Pas"}
+                      </button>
+                    ))}
+                </div>
+                <p>Kembali {rp(Math.max(0, +cash - total))}</p>
+              </>
+            ) : (
+              <>
+                <QR u={u} />
+                <Field
+                  type="checkbox"
+                  label="Dana sudah masuk di aplikasi QRIS toko"
+                  checked={verified}
+                  onChange={(e) => confirmQR(e.target.checked)}
+                />
+              </>
+            )}
+            {notice && (
+              <p role="alert" className="notice">
+                {notice}
+              </p>
+            )}
+            <button
+              className="primary pay"
+              disabled={
+                busy ||
+                total < 1 ||
+                lines.some((x) => x.stale) ||
+                (method === "cash" ? +cash < total : !verified)
+              }
+              onClick={() =>
+                process({
+                  ...active,
+                  payment_method: method,
+                  paid: method === "cash" ? +cash : 0,
+                  qris_confirmed: verified,
+                  shift_id: data.shift,
+                  idempotency_key: crypto.randomUUID(),
+                })
+              }
+            >
+              Bayar {rp(total)}
+            </button>
+          </div>
+        </dialog>
+        <button className="refresh" onClick={refresh}>
+          Perbarui katalog
         </button>
-        <button onClick={refresh}>Perbarui katalog</button>
       </aside>
     </div>
   );
