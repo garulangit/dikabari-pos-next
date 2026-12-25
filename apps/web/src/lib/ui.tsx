@@ -13,7 +13,6 @@ export function useLoad<T>(load: () => Promise<T>, key = "") {
     [error, fail] = useState("");
   useEffect(() => {
     let active = true;
-    if (key) set(undefined);
     fail("");
     load()
       .then((v) => {
@@ -27,6 +26,23 @@ export function useLoad<T>(load: () => Promise<T>, key = "") {
     };
   }, [version, key]);
   return { data, refresh: () => refresh((v) => v + 1), error };
+}
+export function Loading({ label = "Memuat…" }: { label?: string }) {
+  return (
+    <div className="loading-state" role="status" aria-live="polite">
+      <p>{label}</p>
+      <div className="skeleton" aria-hidden="true"><i /><i /><i /></div>
+    </div>
+  );
+}
+export function LoadError({ error, retry }: { error: string; retry?: () => void }) {
+  if (!error) return null;
+  return (
+    <div className="notice error load-error" role="alert">
+      <p>{error}</p>
+      {retry && <button onClick={retry}>Coba lagi</button>}
+    </div>
+  );
 }
 export type Fields = Record<string, string>;
 export function Form({
