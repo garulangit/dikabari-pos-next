@@ -1,0 +1,27 @@
+{
+  "name": "pos-dikabari-cf",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "dev:api": "npm run dev -w apps/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint apps packages --max-warnings 0",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "eslint": "^9",
+    "typescript-eslint": "^8",
+    "prettier": "^3",
+    "embedded-postgres": "17.9.0-beta.17",
+    "@types/node": "^24"
+  }
+}

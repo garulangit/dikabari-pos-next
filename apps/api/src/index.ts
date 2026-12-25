@@ -1,0 +1,49 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { health } from "@pos/shared";
+import { transaction, type Env } from "./lib/db";
+export const app = new Hono<{ Bindings: Env }>();
+app.use("*", async (c, next) => {
+  c.header("Cache-Control", "private, no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  if (c.req.method === "POST" && c.req.header("origin") !== c.env.WEB_ORIGIN)
+    return c.json(
+      { error: { code: "origin", message: "Asal permintaan ditolak" } },
+      403,
+    );
+  await next();
+});
+app.use(
+  "*",
+  cors({
+    origin: (_, c) => c.env.WEB_ORIGIN,
+    credentials: true,
+    allowHeaders: ["Content-Type"],
+    allowMethods: ["GET", "POST", "OPTIONS"],
+  }),
+);
+app.get("/api/health", async (c) =>
+  c.json(
+    health.parse({
+      ok: true,
+      env: c.env.APP_ENV,
+      ...(await transaction(
+        c.env,
+        async (sql) =>
+          (
+            await sql`select monthly_price,trial_days from platforms where id=1`
+          )[0],
+      )),
+    }),
+  ),
+);
+app.notFound((c) =>
+  c.json({ error: { code: "not_found", message: "Tidak ditemukan" } }, 404),
+);
+app.onError(() =>
+  Response.json(
+    { error: { code: "internal", message: "Layanan tidak tersedia" } },
+    { status: 503 },
+  ),
+);
+export default app;

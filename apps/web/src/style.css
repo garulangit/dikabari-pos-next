@@ -1,0 +1,174 @@
+@import "tailwindcss";
+:root {
+  color-scheme: light;
+  --bg: #f3f6f4;
+  --panel: #fff;
+  --ink: #112e2b;
+  --muted: #536965;
+  --line: #d6e2dc;
+  --accent: #00674e;
+  --mint: #def5e9;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root {
+  --bg: light-dark(#f3f6f4, #101d1a);
+  --panel: light-dark(white, #1b2c28);
+  --ink: light-dark(#112e2b, #f1fff9);
+  --muted: light-dark(#536965, #abc5bd);
+  --line: light-dark(#d6e2dc, #39534b);
+  --accent: light-dark(#00674e, #73ebba);
+  --mint: light-dark(#def5e9, #194838);
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 system-ui;
+}
+header,
+nav,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+header {
+  background: var(--panel);
+  justify-content: space-between;
+  padding: 0.6rem 4%;
+  border-bottom: 1px solid var(--line);
+  letter-spacing: -0.03em;
+}
+header b,
+.accent,
+a {
+  color: var(--accent);
+}
+main,
+footer {
+  width: min(92%, 1280px);
+  margin: 1.5rem auto;
+}
+footer,
+small,
+.muted {
+  color: var(--muted);
+}
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  margin: 0.6em 0;
+}
+h1 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+}
+h2 {
+  font-size: 1.35rem;
+}
+h3 {
+  font-size: 1.1rem;
+}
+.card,
+form {
+  background: var(--panel);
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 1rem;
+}
+input,
+select,
+textarea,
+button,
+.btn {
+  min-height: 48px;
+  min-width: 48px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 0.65rem 0.9rem;
+  color: var(--ink);
+  letter-spacing: normal;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 500;
+}
+input[type="checkbox"] {
+  min-width: 22px;
+  width: 22px;
+  accent-color: var(--accent);
+}
+button,
+.btn {
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.primary,
+button[type="submit"] {
+  background: var(--accent);
+  color: var(--panel);
+  border: 0;
+}
+.notice {
+  border-radius: 12px;
+  padding: 1rem;
+  background: var(--mint);
+}
+@media print {
+  header,
+  nav,
+  footer,
+  button,
+  .btn,
+  .no-print {
+    display: none !important;
+  }
+  :root,
+  body {
+    color-scheme: light !important;
+    background: white;
+    color: black;
+  }
+  main {
+    width: 100%;
+    margin: 0;
+  }
+}

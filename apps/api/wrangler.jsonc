@@ -1,0 +1,27 @@
+{
+  // Konfigurasi Worker API. Secret TIDAK boleh ditulis di file ini;
+  // pakai `wrangler secret put --env staging|production`.
+  "name": "pos-dikabari-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars":{"APP_ENV":"local","WEB_ORIGIN":"http://localhost:5173"},
+  "hyperdrive":[{"binding":"DB","id":"00000000000000000000000000000000"}],
+  "r2_buckets":[{"binding":"FILES","bucket_name":"local-files"}],
+  "env": {
+    "staging": {
+      "name": "pos-dikabari-api-staging",
+      "routes": [{ "pattern": "api-next-pos.dikabari.my.id", "custom_domain": true }],
+      "hyperdrive": [{ "binding": "DB", "id": "ISI_ID_HYPERDRIVE_STAGING" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "dikabari-pos-staging" }],
+      "vars": { "APP_ENV": "staging","WEB_ORIGIN":"https://next-pos.dikabari.my.id" }
+    },
+    "production": {
+      "name": "pos-dikabari-api",
+      "routes": [{ "pattern": "api-pos.dikabari.my.id", "custom_domain": true }],
+      "hyperdrive": [{ "binding": "DB", "id": "ISI_ID_HYPERDRIVE_PRODUKSI" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "dikabari-pos-prod" }],
+      "vars": { "APP_ENV": "production","WEB_ORIGIN":"https://pos.dikabari.my.id" }
+    }
+  }
+}

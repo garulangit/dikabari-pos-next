@@ -1,0 +1,59 @@
+Kamu mengerjakan rebuild DIKABARI POS ke Cloudflare family + Supabase,
+dari awal sampai SELESAI SIAP PAKAI dalam satu penugasan ini.
+
+Langkah pertama, sebelum menulis kode apa pun:
+1. Ekstrak zip pos-dikabari-cf-kit.zip yang saya lampirkan. Baca
+   AGENT.md sampai selesai — itu aturan mengikatmu.
+2. Baca repo lama garulangit/pos-dikabari sebagai sumber kebenaran
+   perilaku: README.md, docs/PROJECT_CONTEXT.md, docs/RELEASE-1.0.2.md,
+   CHANGELOG.md, dan database/migrations/ untuk skema persisnya.
+3. Baca docs/PHASES.md dan docs/SCHEMA-REFERENCE.md di paket.
+
+Tugasmu: selesaikan SEMUA fase di docs/PHASES.md (Fase 1 Fondasi
+sampai Fase 7 Pengerasan), berurutan, dalam satu branch
+rebuild/cloudflare-supabase dari main. Jangan berhenti di tengah
+untuk menunggu persetujuan antar-fase; lanjutkan sampai seluruh
+aplikasi berfungsi setara aplikasi Laravel lama.
+
+Stack terkunci (AGENT.md §3): Hono di Workers + React/Vite SPA di
+Pages + Supabase Postgres lewat Hyperdrive + R2 + Turnstile.
+Database Supabase SUDAH ADA dengan skema live; jangan membuat skema
+baru, jangan meminta kredensial produksi, perubahan skema hanya
+migrasi aditif bernomor yang kamu laporkan.
+
+SELF-AUDIT WAJIB di akhir setiap fase, sebelum lanjut fase berikutnya:
+- Jalankan typecheck, lint, test, dan build web+api; semuanya harus
+  hijau. Kalau merah, perbaiki dulu, jangan lanjut.
+- Uji alur utama fase itu end-to-end dengan data uji (bukan hanya
+  unit test): mis. Fase 2 login + merchant scope tidak bocor antar
+  merchant; Fase 4 pembayaran ganda dengan kunci idempotensi sama
+  tidak menggandakan transaksi dan stok.
+- Periksa diff fase itu sendiri: tidak ada secret di repo, tidak ada
+  dependensi baru tanpa alasan tertulis, tidak ada file terhapus
+  tanpa catatan, query selalu berparameter dan tersaring merchant_id.
+- Tulis hasil self-audit fase ke docs/AUDIT-LOG.md (yang diuji,
+  perintahnya, hasilnya, temuan, perbaikan) dan perbarui status
+  docs/PHASES.md. Commit per fase dengan pesan jelas.
+
+Batas yang tidak boleh dilanggar:
+- Jangan menyentuh repo lama, database produksi, DNS/domain, atau
+  akun Cloudflare/Supabase saya.
+- Jangan deploy produksi dan jangan menukar domain pos.dikabari.my.id.
+  Hasil akhir adalah branch siap audit + siap deploy staging.
+- Jangan commit ke main dan jangan force-push.
+- Aturan bisnis mengikuti repo lama; kalau tidak jelas, pilih yang
+  paling aman, catat asumsinya di docs/AUDIT-LOG.md, dan lanjutkan —
+  jangan berhenti hanya karena satu pertanyaan.
+
+Selesai berarti SEMUA ini terpenuhi:
+- Seluruh fitur setara aplikasi lama: auth username + approval
+  superadmin, peran owner/kasir/superadmin, katalog/varian/tambahan/
+  stok, kasir tunai + QRIS manual idempoten + draf pesanan, sif/
+  rekonsiliasi, struk 58/80mm + WhatsApp, laporan/laba kotor/CSV,
+  langganan manual + trial, modul servis lengkap, PWA, tema
+  Terang/Gelap/Ikuti sistem.
+- CI hijau, self-audit semua fase tercatat di docs/AUDIT-LOG.md.
+- Branch ter-push; laporkan SHA lengkap terakhir, ringkasan diff
+  keseluruhan, daftar migrasi skema (bila ada), dependensi baru
+  beserta alasan, asumsi aturan bisnis yang kamu ambil, risiko yang
+  tersisa, dan langkah deploy staging yang perlu dilakukan lead.

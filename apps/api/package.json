@@ -1,0 +1,24 @@
+{
+  "name": "@pos/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy:staging": "wrangler deploy --env staging",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --env staging --outdir dist"
+  },
+  "dependencies": {
+    "hono": "^4.0.0",
+    "zod": "^3.0.0",
+    "postgres": "^3.4.7",
+    "@pos/shared": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^3.0.0",
+    "wrangler": "^4.0.0"
+  }
+}
