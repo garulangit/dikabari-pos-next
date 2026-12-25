@@ -2912,3 +2912,15 @@ main:has(.landing) + footer {
  .basket{position:sticky;top:76px;max-height:calc(100dvh - 92px);overflow:auto}
  .jump{display:none}
 }
+/* Tema tab = grid menu satuan ala aplikasi HP */
+[data-layout="tabs"] .rail nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:.7rem;width:100%}
+[data-layout="tabs"] nav button{flex-direction:column;justify-content:center;gap:.45rem;min-height:92px;border-radius:18px;border:var(--stroke);background:var(--panel);font-size:.85rem;font-weight:600}
+[data-layout="tabs"] nav button svg{width:30px;height:30px}
+[data-layout="tabs"] nav button:nth-child(7n+1) svg{color:#0f766e}
+[data-layout="tabs"] nav button:nth-child(7n+2) svg{color:#b45309}
+[data-layout="tabs"] nav button:nth-child(7n+3) svg{color:#1d4ed8}
+[data-layout="tabs"] nav button:nth-child(7n+4) svg{color:#7c3aed}
+[data-layout="tabs"] nav button:nth-child(7n+5) svg{color:#be185d}
+[data-layout="tabs"] nav button:nth-child(7n+6) svg{color:#0369a1}
+[data-layout="tabs"] nav button:nth-child(7n) svg{color:#15803d}
+[data-layout="tabs"] nav button[aria-current]{background:var(--mint);border-color:var(--accent);transform:translateY(-3px);box-shadow:0 10px 24px rgb(0 0 0/.12)}
