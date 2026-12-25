@@ -91,7 +91,6 @@ function App() {
       </main>
       <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.0.0</div>
         {!landing && info}
-        <Install />
         {!landing && (
           <div className="row">
             <a href="/privasi">Privasi</a>
