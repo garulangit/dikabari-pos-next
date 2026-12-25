@@ -299,6 +299,26 @@ export function Admin() {
     </div>
   );
 }
+const permLabels: [s.PermKey, string][] = [
+  ["dashboard", "Dashboard"], ["katalog", "Katalog"], ["stok", "Stok"],
+  ["laporan", "Laporan"], ["servis", "Servis"], ["diskon", "Diskon kasir"],
+  ["refund", "Refund / void"],
+];
+function PermFields({ value }: { value?: s.Permissions }) {
+  return (
+    <fieldset>
+      <legend>Hak akses (selain Kasir, Riwayat, Sif, Akun)</legend>
+      {permLabels.map(([k, label]) => (
+        <label key={k} className="row">
+          <input type="checkbox" name={"perm_" + k} defaultChecked={value ? value[k] : k === "diskon"} />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+const readPerms = (f: Record<string, string>) =>
+  Object.fromEntries(permLabels.map(([k]) => [k, f["perm_" + k] === "on"])) as s.Permissions;
 function Staff() {
   const { data, error, refresh } = useLoad(() => call(s.staff, {}));
 
@@ -306,14 +326,16 @@ function Staff() {
     <>
       <Form
         title="Tambah kasir"
-        onSave={async ({ name, username, password, repeat, current }) => {
+        onSave={async (f) => {
+          const { name, username, password, repeat, current } = f;
           if (password !== repeat)
             throw new Failure("Kata sandi berbeda.", 422);
-          await call(s.hire, { name, username, password, current });
+          await call(s.hire, { name, username, password, current, permissions: readPerms(f) });
           refresh();
         }}
       >
         <Credentials staff />
+        <PermFields />
         <Field name="current" label="Kata sandi pemilik" type="password" />
       </Form>
       <section className="card">
@@ -331,12 +353,14 @@ function Staff() {
                     id: r.id,
                     current: f.current,
                     name: f.name,
+                    permissions: readPerms(f),
                     password: f.password || undefined,
                   });
                   refresh();
                 }}
               >
                 <Field label="Nama" name="name" defaultValue={r.name} />
+                <PermFields value={r.permissions} />
                 <Field
                   name="password"
                   type="password"

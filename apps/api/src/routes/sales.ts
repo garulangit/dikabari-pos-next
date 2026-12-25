@@ -104,7 +104,7 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
     "Total tidak sah.",
   );
   check(
-    u.role === "owner" || d.discount * 100 <= subtotal * u.cashier_discount!,
+    u.role === "owner" || (u.permissions.diskon && d.discount * 100 <= subtotal * u.cashier_discount!),
     "Diskon melebihi izin kasir.",
   );
   const method = due ? d.payment_method : t?.method;
@@ -204,7 +204,7 @@ export function sales(app: API) {
     (sql, d, u) =>
       sql`select * from sales where merchant_id=${u.merchant_id} and (${u.role === "owner"} or user_id=${u.id}) and number ilike ${"%" + d.q + "%"} and (${!d.method} or payment_method=${d.method ?? ""}) and (${!d.day} or (created_at+interval '7 hours')::date=${d.day ?? null}::date) and id<${d.before ?? Number.MAX_SAFE_INTEGER} order by id desc limit 100`,
   );
-  route(app, s.reverse, "owner", async (sql, d, u) => {
+  route(app, s.reverse, "perm:refund", async (sql, d, u) => {
     const m = u.merchant_id;
     const [r] =
       await sql`select * from sales where merchant_id=${m} and id=${d.id} for update`;
