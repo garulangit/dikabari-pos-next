@@ -568,8 +568,8 @@ function Register({
             </div>
             <div className="basket-foot">
               <div className="cart-actions">
-                <button disabled={!lines.length || held.length >= 20} onClick={() => { write({ held: [...held, active], active: blank }); setTab("hold"); }}>
-                  <Glyph name="history" size={16} /> Hold pesanan ini
+                <button className="hold-btn" aria-label="Hold pesanan ini" title="Hold pesanan ini" disabled={!lines.length || held.length >= 20} onClick={() => { write({ held: [...held, active], active: blank }); setTab("hold"); }}>
+                  <Glyph name="history" size={16} />
                 </button>
                 <div className="order-type-toggle" role="tablist" aria-label="Jenis pesanan">
                   <button role="tab" aria-selected={active.order_type === "dine_in"} className={active.order_type === "dine_in" ? "active" : ""} onClick={() => change({ order_type: "dine_in" })}>Dine In</button>

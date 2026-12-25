@@ -3134,3 +3134,7 @@ footer a:hover{color:var(--accent)}
 .order-type-toggle{display:flex;background:var(--surface-2,#eef3ee);border:var(--stroke);border-radius:11px;padding:3px;gap:3px}
 .order-type-toggle button{flex:1;border:0;background:transparent;border-radius:8px;min-height:28px;font-weight:700;font-size:.86rem;color:var(--muted)}
 .order-type-toggle button.active{background:var(--brand,#17603a);color:#fff}
+[data-page="Kasir"] .basket .order-lines{flex:0 0 290px;height:290px;min-height:290px;max-height:290px;overflow-y:auto}
+[data-page="Kasir"] .basket-foot .cart-actions .hold-btn{flex:0 0 42px;width:42px;padding:0;display:grid;place-items:center}
+[data-page="Kasir"] .basket-foot .cart-actions .order-type-toggle{flex:1 1 auto;min-width:0}
+[data-page="Kasir"] .order-type-toggle button{font-size:.78rem;white-space:nowrap;padding:0 4px;min-width:0;overflow:hidden}
