@@ -326,11 +326,13 @@ export function History({ u }: { u: s.User }) {
           <span>
             {date(a.created_at)} · {a.number} · {a.cashier_name} ·{" "}
             {a.payment_method === "cash" ? "Tunai" : "QRIS"} /{" "}
-            {a.status === "completed"
-              ? "Lunas"
-              : a.status === "cancelled"
-                ? "Dibatalkan"
-                : "Dikembalikan"}
+            <span className="badge">
+              {a.status === "completed"
+                ? "Lunas"
+                : a.status === "cancelled"
+                  ? "Dibatalkan"
+                  : "Dikembalikan"}
+            </span>
           </span>
           <Action run={async () => show(await call(s.readSale, { id: a.id }))}>
             {rp(a.total)} · Struk

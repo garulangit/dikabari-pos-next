@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 
 const paths: Record<string, string> = {
+  favorit: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
+  label: "M3 3h9l10 10-9 9L3 12Z M8 8h.1",
+  penuh: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+  tas: "M4 7h16l1 14H3zM8 9V6a4 4 0 0 1 8 0v3",
+  kopi: "M3 4h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 6h2a3 3 0 0 1 0 6h-2M2 21h18",
+  roti: "M5 20V11C-5 1 29 1 19 11v9zM8 9h.1M13 13h.1",
   Kasir:
     "M3 9h18l-2-6H5L3 9v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M5 14v7h14v-7M10 21v-5h4v5",
   Sif: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",

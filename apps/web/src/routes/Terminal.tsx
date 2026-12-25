@@ -1,3 +1,4 @@
+import { Icon } from "../lib/Appearance";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
@@ -21,7 +22,7 @@ function Options({
   cancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 bg-black/50 z-30 overflow-auto p-5">
+    <div className="fixed inset-0 overlay z-30 overflow-auto p-5">
       <Form
         title={p.name + " · " + rp(p.price)}
         submit="Tambah ke pesanan"
@@ -110,13 +111,17 @@ export function Terminal({ u, go }: { u: s.User; go: (s: string) => void }) {
         <button onClick={() => go("Sif")}>Lihat sif</button>
       </section>
     );
-  return <Register key={data.scope} u={u} data={data} refresh={refresh} />;
+  return (
+    <Register go={go} key={data.scope} u={u} data={data} refresh={refresh} />
+  );
 }
 function Register({
+  go,
   u,
   data,
   refresh,
 }: {
+  go: (page: string) => void;
   u: s.User;
   data: s.z.output<typeof s.terminal.output>;
   refresh: () => void;
@@ -284,8 +289,9 @@ function Register({
   return (
     <div className="terminal">
       <div className="stack">
-        <div className="row">
+        <div className="row tools">
           <input
+            aria-label="Cari produk"
             className="grow"
             ref={input}
             placeholder="Cari nama, SKU atau pindai · F2"
@@ -312,19 +318,22 @@ function Register({
             <option>Daftar</option>
           </select>
           <button
+            aria-label="Layar penuh"
             onClick={() =>
               document.fullscreenElement
                 ? document.exitFullscreen()
                 : document.documentElement.requestFullscreen?.()
             }
           >
-            ⛶ Layar penuh
+            <Icon name="penuh" />
+            <span>Layar penuh</span>
           </button>
         </div>
-        <div className="row">
+        <div className="row chips">
           {["", "*", "+", ...new Set(data.products.map((x) => x.category))].map(
             (x) => (
               <button
+                aria-pressed={category === x}
                 className={category === x ? "primary" : ""}
                 onClick={() => {
                   filter(x);
@@ -332,8 +341,19 @@ function Register({
                 }}
                 key={x}
               >
+                <Icon
+                  name={
+                    x === "*"
+                      ? "favorit"
+                      : x === "+"
+                        ? "Laporan"
+                        : x
+                          ? "label"
+                          : "Platform"
+                  }
+                />
                 {x === "*"
-                  ? "★ Favorit"
+                  ? "Favorit"
                   : x === "+"
                     ? "Sering dijual"
                     : x || "Semua"}
@@ -368,7 +388,8 @@ function Register({
                 )}
               </button>
               <button
-                aria-label="Favorit"
+                aria-label={"Favorit " + x.name}
+                aria-pressed={fav.includes(x.id)}
                 className="star"
                 onClick={() => {
                   const a = fav.includes(x.id)
@@ -378,26 +399,39 @@ function Register({
                   localStorage.setItem(favKey, JSON.stringify(a));
                 }}
               >
-                {fav.includes(x.id) ? "★" : "☆"}
+                <Icon name="favorit" />
               </button>
             </article>
           ))}
         </div>
-        {!filtered.length && <p>Tidak ada item.</p>}
+        {!filtered.length && (
+          <section className="card empty">
+            <Icon name="Katalog" />
+            {data.products.length ? (
+              "Produk tidak ditemukan. Coba kata kunci atau kategori lain."
+            ) : u.role === "owner" ? (
+              <button onClick={() => go("Katalog")}>
+                Belum ada produk — tambah di Katalog
+              </button>
+            ) : (
+              "Belum ada produk. Minta pemilik menambahkan produk di Katalog."
+            )}
+          </section>
+        )}
         {limit < filtered.length && (
           <button onClick={() => more(limit + 48)}>Tampilkan lagi</button>
         )}
-        <a
-          href="#pesanan"
-          className="btn primary sticky bottom-3 min-[801px]:hidden"
-        >
+        <a href="#pesanan" className="btn primary sticky jump">
           Pesanan · {rp(total)}
         </a>
       </div>
       {p && <Options p={p} add={add} cancel={() => select(undefined)} />}
       <aside className="basket card" id="pesanan">
         <div className="row justify-between">
-          <h2>Pesanan</h2>
+          <h2 className="row">
+            <Icon name="tas" />
+            Pesanan
+          </h2>
           <button
             disabled={!lines.length || held.length >= 20}
             onClick={() => write({ held: [...held, active], active: blank })}
@@ -426,7 +460,9 @@ function Register({
             ))}
           </details>
         )}
-        {!lines.length && <p className="muted">Pilih item dari katalog.</p>}
+        {!lines.length && (
+          <p className="muted">Pilih produk untuk memulai pesanan.</p>
+        )}
         {lines.map(({ product, value, stale, l }, i) => {
           const update = (quantity: number) =>
             change({
@@ -449,9 +485,15 @@ function Register({
                 </p>
               )}
               <div className="row">
-                <button onClick={() => update(l.quantity - 1)}>−</button>
+                <button
+                  aria-label="Kurangi jumlah"
+                  onClick={() => update(l.quantity - 1)}
+                >
+                  −
+                </button>
                 {l.quantity}
                 <button
+                  aria-label="Tambah jumlah"
                   disabled={l.quantity === 999}
                   onClick={() => update(l.quantity + 1)}
                 >
@@ -460,7 +502,9 @@ function Register({
                 <button onClick={() => product && select(product)}>
                   + Opsi
                 </button>
-                <button onClick={() => update(0)}>×</button>
+                <button aria-label="Hapus item" onClick={() => update(0)}>
+                  ×
+                </button>
               </div>
             </div>
           );
@@ -483,10 +527,13 @@ function Register({
             <option value="dine_in">Di tempat</option>
           </select>
         </details>
-        <h2>Total {rp(total)}</h2>
+        <h2 className="total">
+          Total <span>{rp(total)}</span>
+        </h2>
         <div className="row">
           {(["cash", "qris"] as const).map((x) => (
             <button
+              aria-pressed={x === method}
               className={x === method ? "primary" : ""}
               key={x}
               onClick={() => {
@@ -534,7 +581,7 @@ function Register({
           </p>
         )}
         <button
-          className="primary"
+          className="primary pay"
           disabled={
             busy ||
             total < 1 ||

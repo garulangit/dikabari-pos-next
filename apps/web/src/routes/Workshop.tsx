@@ -450,7 +450,7 @@ function Ticket(props: Detail) {
             Bagikan pelacakan
           </a>
           <article className="card">
-            <h3>{s.stages[t.status]}</h3>
+            <h3 className="badge">{s.stages[t.status]}</h3>
             {t.internal_note}
             {Object.entries(t.extra || {}).map(([k, v]) => (
               <p key={k}>
@@ -656,7 +656,7 @@ function Payments({ t, u, refresh }: Detail) {
   const remaining = t.total - t.deposit;
   if (r)
     return (
-      <div className="fixed inset-0 bg-black/70 overflow-auto p-6 z-40">
+      <div className="fixed inset-0 overlay overflow-auto p-6 z-40">
         <Receipt r={r} u={u} done={refresh} />
       </div>
     );

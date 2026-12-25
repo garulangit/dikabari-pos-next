@@ -103,16 +103,20 @@ export function Admin() {
     [limit, more] = useState(20);
   const { data, error, refresh } = useLoad(() => call(s.businesses, {}));
   return (
-    <div className="stack">
+    <div className="stack platform">
       <Plan />
       <h2>Daftar usaha</h2>
       <div className="row">
         <input
           className="grow"
+          aria-label="Cari usaha"
           placeholder="Cari nama, nomor atau username"
           onChange={(e) => search(e.target.value)}
         />
-        <select onChange={(e) => choose(e.target.value)}>
+        <select
+          aria-label="Status usaha"
+          onChange={(e) => choose(e.target.value)}
+        >
           <option value="">Semua</option>
           <option value="pending">Menunggu</option>
           <option value="rejected">Ditolak</option>
@@ -145,16 +149,18 @@ export function Admin() {
               {b.name} · {b.username}
             </h3>
             <p>
-              {b.phone} ·{" "}
-              {b.suspended
-                ? "Ditangguhkan"
-                : b.approval === "pending"
-                  ? "Menunggu persetujuan"
-                  : b.approval === "rejected"
-                    ? "Ditolak"
-                    : b.until && Date.parse(b.until) > Date.now()
-                      ? "Aktif"
-                      : "Kedaluwarsa"}{" "}
+              {b.phone}{" "}
+              <span className="badge">
+                {b.suspended
+                  ? "Ditangguhkan"
+                  : b.approval === "pending"
+                    ? "Menunggu persetujuan"
+                    : b.approval === "rejected"
+                      ? "Ditolak"
+                      : b.until && Date.parse(b.until) > Date.now()
+                        ? "Aktif"
+                        : "Kedaluwarsa"}
+              </span>{" "}
               {b.until && date(b.until)}
             </p>
             <Renewal b={b} refresh={refresh} />
@@ -263,7 +269,6 @@ function Staff() {
 export function Account({ u }: { u: s.User }) {
   return (
     <>
-      {" "}
       <Layout />
       <div className="tiles">
         <Form
@@ -354,9 +359,9 @@ export function Workspace({ u }: { u: s.User }) {
         </Action>
       </div>
       <div className="page-title">
-        <h1>{page}</h1>
+        {["Kasir", "Platform", "Akun"].includes(page) && <h1>{page}</h1>}
         {!admin && (
-          <small>
+          <small className="badge">
             {u.enabled ? "Aktif hingga" : "Akses berakhir"}{" "}
             {u.until && date(u.until)}
           </small>

@@ -1,3 +1,4 @@
+import { Icon } from "../lib/Appearance";
 import { rp } from "../lib/api";
 export function Home({ plan }: { plan: string }) {
   return (
@@ -36,7 +37,9 @@ export function Home({ plan }: { plan: string }) {
             ["Roti bakar", 10000],
           ].map(([item, n], i) => (
             <div className="row" key={item}>
-              <span className="tile-icon">{i ? "🍞" : "☕"}</span>
+              <span className="tile-icon">
+                <Icon name={i ? "roti" : "kopi"} />
+              </span>
               <div className="grow">
                 <b>{item}</b>
                 <br />
