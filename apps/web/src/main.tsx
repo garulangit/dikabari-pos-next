@@ -68,7 +68,7 @@ function App() {
         ) : location.pathname === "/" ? (
           <Home plan={info} />
         ) : (
-          <Login />
+          <Login plan={info} />
         )}
       </main>
       <footer className="row justify-between">

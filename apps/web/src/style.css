@@ -2374,3 +2374,80 @@ main:has(.portal) + footer {
     padding: 3px 6px;
   }
 }
+.auth-card {
+  width: min(100%, 416px);
+  margin: clamp(32px, 5vw, 64px) auto;
+  gap: 20px;
+  padding: clamp(24px, 4vw, 32px);
+}
+.auth-card.signup {
+  width: min(100%, 480px);
+  margin-block: clamp(24px, 4vw, 40px);
+}
+.auth-card h1,
+.portal h1 {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 750;
+}
+.portal header h1 {
+  font-size: 20px;
+  line-height: 26px;
+}
+.auth-card form {
+  border: none;
+  padding: 0;
+  gap: 16px;
+}
+.auth-card.signup form {
+  gap: 12px;
+}
+.auth-card a:not(.btn) {
+  font-weight: 650;
+}
+.auth-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  background: var(--mint);
+  border-radius: 12px;
+}
+.password-entry {
+  position: relative;
+}
+.password-entry input {
+  padding-right: 44px;
+  width: 100%;
+}
+.password-entry button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: none;
+  color: var(--muted);
+  background: none;
+}
+.password-entry button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--mint);
+}
+.auth-switch {
+  border-top: var(--stroke);
+  padding-top: 8px;
+  text-align: center;
+}
+.auth-switch button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+}
+main:has(.auth-card) {
+  min-height: calc(100dvh - 100px);
+}

@@ -1,3 +1,4 @@
+import { Glyph } from "../lib/Glyph";
 import { Shell } from "../lib/Shell";
 import { Layout, Icon } from "../lib/Appearance";
 import { Challenge } from "../lib/Challenge";
@@ -13,10 +14,15 @@ import { Form, Field, Action, useLoad } from "../lib/ui";
 function Credentials({ staff = false }: { staff?: boolean }) {
   return (
     <>
-      <Field name="name" label="Nama lengkap" />
+      <Field name="name" label={staff ? "Nama lengkap" : "Nama pemilik"} />
+      {!staff && <Field name="phone" label="WhatsApp" pattern="[0-9]{9,15}" />}
       <Field
         name="username"
-        label={staff ? "Username atau email" : "Username"}
+        label={
+          staff
+            ? "Username atau email"
+            : "Username (4–40 huruf, angka atau garis bawah)"
+        }
         pattern={staff ? undefined : "[A-Za-z0-9_]{4,40}"}
       />
       <Field
@@ -29,14 +35,22 @@ function Credentials({ staff = false }: { staff?: boolean }) {
     </>
   );
 }
-export function Login() {
+export function Login({ plan }: { plan: string }) {
+  const [show, reveal] = useState(false);
   const [attempt, retry] = useState(0);
   const [signup, set] = useState(location.pathname === "/register");
   return (
-    <div className="mx-auto max-w-md py-6 stack">
+    <section className={signup ? "auth-card card signup" : "auth-card card"}>
+      {!signup && (
+        <span className="auth-icon">
+          <Glyph name="store" size={24} />
+        </span>
+      )}
       <div>
-        <p className="accent font-bold">DIKABARI / KASIR</p>
-        <h1>{signup ? "Daftarkan usaha" : "Selamat datang"}</h1>
+        <h1>{signup ? "Daftarkan usaha Anda" : "Selamat datang kembali"}</h1>
+        <p className="muted mt-1">
+          {signup ? plan : "Masuk ke akun DIKABARI POS Anda."}
+        </p>
       </div>
       <Form
         key={String(signup)}
@@ -70,9 +84,17 @@ export function Login() {
       >
         {signup ? (
           <>
-            <Field name="business" label="Nama usaha" />
-            <Field name="phone" label="WhatsApp" pattern="[0-9]{9,15}" />
+            <Field
+              name="business"
+              label="Nama usaha"
+              placeholder="Contoh: Kedai Pagi"
+              autoComplete="organization"
+            />
             <Credentials />
+            <small>
+              Baca <a href="/ketentuan">ketentuan layanan</a> dan{" "}
+              <a href="/privasi">kebijakan privasi</a> sebelum mendaftar.
+            </small>
           </>
         ) : (
           <>
@@ -80,22 +102,48 @@ export function Login() {
               label="Username atau email"
               name="username"
               autoComplete="username"
+              placeholder="Username atau email lama"
             />
-            <Field
-              label="Kata sandi"
-              type="password"
-              name="password"
-              autoComplete="current-password"
-            />
+            <div>
+              <div className="row justify-between mb-1">
+                <label htmlFor="login-password">Kata sandi</label>
+                <a href="/forgot-password">Lupa kata sandi?</a>
+              </div>
+              <div className="password-entry">
+                <input
+                  id="login-password"
+                  name="password"
+                  required
+                  type={show ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Kata sandi Anda"
+                />
+                <button
+                  type="button"
+                  aria-label="Tampilkan kata sandi"
+                  aria-pressed={show}
+                  onClick={() => reveal(!show)}
+                >
+                  <Glyph name="eye" />
+                </button>
+              </div>
+            </div>
           </>
         )}
         <Challenge key={attempt} action={signup ? "register" : "login"} />
       </Form>
-      {!signup && <a href="/forgot-password">Lupa kata sandi?</a>}
-      <button onClick={() => set(!signup)}>
-        {signup ? "Kembali ke halaman masuk" : "Daftarkan usaha baru"}
-      </button>
-    </div>
+      <p className="auth-switch muted">
+        {signup ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
+        <button
+          onClick={() => {
+            reveal(false);
+            set(!signup);
+          }}
+        >
+          {signup ? "Masuk" : "Daftar sekarang"}
+        </button>
+      </p>
+    </section>
   );
 }
 const businessLabels: Record<string, string> = {
@@ -477,9 +525,14 @@ export function Workspace({
 export function Recovery() {
   const reset = location.pathname === "/reset-password";
   return (
-    <div className="stack max-w-md mx-auto">
+    <section className="card auth-card">
+      <h1>{reset ? "Atur ulang kata sandi" : "Lupa kata sandi?"}</h1>
+      {!reset && (
+        <p className="muted">
+          Akun tanpa email perlu bantuan pemilik toko atau pengelola platform.
+        </p>
+      )}
       <Form
-        title="Pemulihan akun email"
         submit={reset ? "Ganti kata sandi" : "Kirim tautan"}
         onSave={async (f) => {
           if (!reset) {
@@ -504,12 +557,14 @@ export function Recovery() {
           </>
         )}
       </Form>
-      <p>
-        Akun tanpa email perlu bantuan pemilik toko atau pengelola platform.
-      </p>
+      {reset && (
+        <a className="btn" href="/forgot-password">
+          Minta tautan baru
+        </a>
+      )}
       <a className="btn" href="/login">
         Kembali masuk
       </a>
-    </div>
+    </section>
   );
 }
