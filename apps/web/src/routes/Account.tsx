@@ -98,114 +98,158 @@ export function Login() {
     </div>
   );
 }
+const businessLabels: Record<string, string> = {
+  active: "Aktif",
+  pending: "Menunggu",
+  expired: "Kedaluwarsa",
+  suspended: "Ditangguhkan",
+  rejected: "Ditolak",
+};
+function businessState(b: s.z.output<typeof s.businesses.output>[number]) {
+  return b.suspended
+    ? "suspended"
+    : b.approval !== "approved"
+      ? b.approval
+      : b.until && Date.parse(b.until) > Date.now()
+        ? "active"
+        : "expired";
+}
 export function Admin() {
   const [query, search] = useState(""),
     [filter, choose] = useState(""),
     [limit, more] = useState(20);
   const { data, error, refresh } = useLoad(() => call(s.businesses, {}));
+  const matches = data?.filter(
+    (b) =>
+      [b.name, b.phone, b.username]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase()) &&
+      (!filter || businessState(b) === filter),
+  );
   return (
     <div className="stack platform">
-      <Plan />
-      <Form
-        title="Kirim notifikasi ke semua usaha"
-        submit="Kirim notifikasi"
-        onSave={async (f) => {
-          await call(s.notify, {
-            title: f.title,
-            body: f.body || "",
-            merchant_id: null,
-          });
-          return "Notifikasi terkirim.";
-        }}
+      <section
+        className="business-totals"
+        aria-label="Jumlah usaha berdasarkan status"
       >
-        <Field name="title" label="Judul" />
-        <Field name="body" label="Isi pesan" required={false} />
-      </Form>
-      <h2>Daftar usaha</h2>
-      <div className="row">
-        <input
-          className="grow"
-          aria-label="Cari usaha"
-          placeholder="Cari nama, nomor atau username"
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Status usaha"
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">Semua</option>
-          <option value="pending">Menunggu</option>
-          <option value="rejected">Ditolak</option>
-          <option value="suspended">Ditangguhkan</option>
-          <option value="expired">Kedaluwarsa</option>
-          <option value="active">Aktif</option>
-        </select>
-      </div>
-      {error}
-      {data
-        ?.filter(
-          (b) =>
-            [b.name, b.phone, b.username]
-              .join(" ")
-              .toLowerCase()
-              .includes(query.toLowerCase()) &&
-            (!filter ||
-              (b.suspended
-                ? "suspended"
-                : b.approval !== "approved"
-                  ? b.approval
-                  : b.until && Date.parse(b.until) > Date.now()
-                    ? "active"
-                    : "expired") === filter),
-        )
-        .slice(0, limit)
-        .map((b) => (
-          <article key={b.id} className="card">
-            <h3>
-              {b.name} · {b.username}
-            </h3>
-            <p>
-              {b.phone}{" "}
-              <span className="badge">
-                {b.suspended
-                  ? "Ditangguhkan"
-                  : b.approval === "pending"
-                    ? "Menunggu persetujuan"
-                    : b.approval === "rejected"
-                      ? "Ditolak"
-                      : b.until && Date.parse(b.until) > Date.now()
-                        ? "Aktif"
-                        : "Kedaluwarsa"}
-              </span>{" "}
-              {b.until && date(b.until)}
-            </p>
-            <Renewal b={b} refresh={refresh} />
-            {b.approval === "pending" && (
-              <div className="row">
-                {(["trial", "reject"] as const).map((action) => (
-                  <Action
-                    key={action}
-                    run={async () => {
-                      if (confirm("Proses pendaftaran " + b.name + "?")) {
-                        await call(s.approve, {
-                          id: b.id,
-                          revision: b.revision,
-                          action,
-                        });
-                        refresh();
-                      }
-                    }}
-                  >
-                    {action === "trial" ? "Setujui uji coba" : "Tolak"}
-                  </Action>
-                ))}
-              </div>
-            )}
-          </article>
+        {["active", "pending", "expired", "suspended"].map((key) => (
+          <button
+            key={key}
+            onClick={() => choose(key === filter ? "" : key)}
+            className="card"
+            aria-pressed={key === filter}
+          >
+            <span className="badge" data-state={key}>
+              {businessLabels[key]}
+            </span>
+            <strong>
+              {data?.filter((b) => businessState(b) === key).length ?? "…"}
+            </strong>
+          </button>
         ))}
-      {data && data.length > limit && (
-        <button onClick={() => more(limit + 20)}>Lebih banyak</button>
-      )}
+      </section>
+      <div className="business-grid">
+        <section className="card">
+          <h2>
+            Daftar usaha <small>({matches?.length ?? "…"})</small>
+          </h2>
+          <div className="row">
+            <input
+              className="grow"
+              aria-label="Cari usaha"
+              placeholder="Cari nama, nomor atau username"
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              aria-label="Status usaha"
+              value={filter}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">Semua status</option>
+              <option value="pending">Menunggu</option>
+              <option value="rejected">Ditolak</option>
+              <option value="suspended">Ditangguhkan</option>
+              <option value="expired">Kedaluwarsa</option>
+              <option value="active">Aktif</option>
+            </select>
+          </div>
+          {error}
+
+          {!matches?.length && !error && (
+            <p className="muted">
+              {data ? "Tidak ada usaha yang sesuai." : "Memuat usaha…"}
+            </p>
+          )}
+          {matches?.slice(0, limit).map((b) => (
+            <details key={b.id} className="merchant-row">
+              <summary>
+                <span className="grow">
+                  <b>{b.name}</b> <small>#{b.id}</small>
+                  <small className="block mt-1">
+                    {b.username} · {b.phone}
+                  </small>
+                </span>
+                <span className="badge" data-state={businessState(b)}>
+                  {businessLabels[businessState(b)] || b.approval}
+                </span>
+                <b className="accent ml-auto">Kelola ⌄</b>
+              </summary>
+              <div className="stack">
+                <div className="row justify-between">
+                  Akhir masa aktif <b>{b.until ? date(b.until) : "—"}</b>
+                </div>
+                <Renewal b={b} refresh={refresh} />
+                {b.approval === "pending" && (
+                  <div className="row">
+                    {(["trial", "reject"] as const).map((action) => (
+                      <Action
+                        key={action}
+                        run={async () => {
+                          if (confirm("Proses pendaftaran " + b.name + "?")) {
+                            await call(s.approve, {
+                              id: b.id,
+                              revision: b.revision,
+                              action,
+                            });
+                            refresh();
+                          }
+                        }}
+                      >
+                        {action === "trial" ? "Setujui uji coba" : "Tolak"}
+                      </Action>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </details>
+          ))}
+          {matches && matches.length > limit && (
+            <button onClick={() => more(limit + 20)}>Lebih banyak</button>
+          )}
+        </section>
+        <aside className="stack">
+          <Plan />
+          <details className="card">
+            <summary>Notifikasi usaha</summary>
+            <Form
+              title="Kirim notifikasi ke semua usaha"
+              submit="Kirim notifikasi"
+              onSave={async (f) => {
+                await call(s.notify, {
+                  title: f.title,
+                  body: f.body || "",
+                  merchant_id: null,
+                });
+                return "Notifikasi terkirim.";
+              }}
+            >
+              <Field name="title" label="Judul" />
+              <Field name="body" label="Isi pesan" required={false} />
+            </Form>
+          </details>
+        </aside>
+      </div>
     </div>
   );
 }

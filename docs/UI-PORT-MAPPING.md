@@ -17,7 +17,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Servis | repairs/{index,badge,create,customer,show,quote,payments,payment-method,receipt} | routes/Workshop | Terporting · service + intake + detail · tanpa hitung terlambat atau pendapatan servis, lima grup tiket lokal |
 | Pelanggan | repairs/customers | routes/Workshop | Terporting · customers · riwayat dibatasi pada tiket yang dimuat |
 | Pelacakan | tracking/{layout,index,show,approval,decision} | routes/Portal | Terporting · tracking + result + offer + decision · nama usaha tersedia setelah pencarian, konfirmasi tetap mengikuti rebuild |
-| Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Antre |
+| Platform | admin/index, livewire/renewal-estimate | routes/Account, routes/Reports | Terporting · platform + manage · masa aktif termasuk uji coba, riwayat per usaha |
 | Autentikasi | auth/{login,register,password-fields,forgot,reset} | routes/Account | Antre |
 | Beranda | home, doodles | routes/Home | Antre |
 | Legal | legal | routes/Home | Antre |

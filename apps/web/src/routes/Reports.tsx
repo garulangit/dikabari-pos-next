@@ -457,14 +457,18 @@ export function Plan() {
   return (
     data && (
       <Form
-        title="Tarif platform"
+        title="Paket langganan"
+        submit="Simpan paket"
         onSave={async (f) => {
           await call(s.plan, { monthly_price: +f.price, trial_days: +f.days });
           location.reload();
         }}
       >
+        <p className="muted">
+          Perubahan masa uji coba berlaku untuk pendaftaran baru.
+        </p>
         <Field
-          label="Harga bulanan"
+          label="Harga per bulan (Rp)"
           name="price"
           type="number"
           defaultValue={data.monthly_price}
@@ -472,7 +476,7 @@ export function Plan() {
         <Field
           name="days"
           type="number"
-          label="Hari uji coba"
+          label="Masa uji coba (hari)"
           defaultValue={data.trial_days}
         />
       </Form>

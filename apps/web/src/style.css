@@ -2282,3 +2282,95 @@ main:has(.portal) {
 main:has(.portal) + footer {
   display: none;
 }
+.business-totals,
+.business-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.business-totals .card {
+  justify-items: start;
+  justify-content: start;
+  gap: 8px;
+  text-align: left;
+}
+.business-totals .card[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+.business-totals strong {
+  font-size: 24px;
+  line-height: 32px;
+}
+.business-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.business-grid .row > input {
+  flex: 2 1 240px;
+}
+.business-grid .row > select {
+  flex: 1 1 140px;
+}
+.business-grid h2 {
+  font-size: 18px;
+}
+.platform .badge {
+  font-size: 12px;
+  padding: 3px 10px;
+}
+.platform [data-state="pending"] {
+  color: var(--blue);
+}
+.platform [data-state="expired"] {
+  color: var(--brown);
+}
+.platform :is([data-state="rejected"], [data-state="suspended"]) {
+  color: var(--danger);
+}
+.platform [data-state] {
+  background: color-mix(in srgb, currentColor 10%, var(--panel));
+}
+.merchant-row {
+  border-top: var(--stroke);
+  padding-top: 16px;
+}
+.merchant-row summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+.merchant-row > summary > span:first-child {
+  min-width: 0;
+}
+.merchant-row .stack {
+  padding: 16px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.business-grid aside details form {
+  border: none;
+  padding: 16px 0 0;
+}
+@media (min-width: 1280px) {
+  .business-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+@media (max-width: 767px) {
+  .business-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .merchant-row > summary > span:first-child {
+    flex-basis: 100%;
+  }
+  .business-totals .card {
+    padding: 12px;
+  }
+  .platform .badge {
+    padding: 3px 6px;
+  }
+}
