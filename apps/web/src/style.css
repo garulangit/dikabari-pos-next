@@ -2931,3 +2931,11 @@ main:has(.landing) + footer {
 }
 .shelf article{position:relative!important;overflow:hidden}
 .shelf .unpick{position:absolute!important;top:6px;right:6px;z-index:5;width:26px!important;height:26px!important;min-width:26px;min-height:26px!important;padding:0!important;border-radius:50%;font-size:.85rem}
+@media (orientation:landscape) and (min-width:700px){
+ .terminal{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(300px,32%)!important;gap:1rem;align-items:start}
+ .basket{display:flex!important;flex-direction:column;position:sticky!important;top:76px;max-height:calc(100dvh - 92px);overflow:auto}
+ .shelf{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;align-items:start}
+ .shelf article{height:auto;overflow:hidden}
+ .shelf article>button:first-child{text-align:left;align-content:start}
+ .product-price{white-space:nowrap}
+}
