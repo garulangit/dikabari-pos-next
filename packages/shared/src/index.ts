@@ -123,3 +123,92 @@ export const approve = endpoint(
     .strict(),
   ok,
 );
+export const photo = z.string().max(2800000).base64().nullable().optional();
+const distinct = (a: { name: string }[]) =>
+  new Set(a.map((x) => x.name.toLowerCase())).size === a.length;
+const options = z
+  .array(z.object({ name: text(40), price: money.max(9999999) }))
+  .max(12);
+const attrs = z.object({
+  name: text(120),
+  description: z.string().max(1000).nullable(),
+  category: text(60),
+  kind: z.enum(["product", "part", "service"]),
+  price: money.min(1).max(999999999),
+  cost: money.max(999999999),
+  flexible_price: z.boolean(),
+  sku: text(60).toUpperCase().nullable(),
+  barcode: text(60).nullable(),
+  track_stock: z.boolean(),
+  low_stock_threshold: money.max(999999999),
+  available: z.boolean(),
+  active: z.boolean(),
+  variants: options.refine(distinct),
+  modifiers: z
+    .array(
+      z.object({
+        name: text(40),
+        multiple: z.boolean(),
+        options: options.min(1).refine(distinct),
+      }),
+    )
+    .max(8)
+    .refine(distinct),
+});
+export const saveProduct = endpoint(
+  "products/save",
+  attrs
+    .extend({
+      id: id.optional(),
+      stock: money.max(999999999).optional(),
+      photo,
+    })
+    .strict(),
+  z.object({ id }),
+);
+export const archive = endpoint(
+  "products/archive",
+  z.object({ id, archive: z.boolean() }).strict(),
+  ok,
+);
+export const move = endpoint(
+  "stock",
+  z
+    .object({
+      id,
+      type: z.enum(["restock", "adjustment"]),
+      quantity: money.max(999999999),
+      note: text(255),
+      expected: z.number().int(),
+    })
+    .strict(),
+  ok,
+);
+export const movements = endpoint(
+  "stock/history",
+  z.object({ id }).strict(),
+  z.array(
+    z.object({
+      quantity: z.number(),
+      balance: z.number(),
+      type: z.string(),
+      note: z.string().nullable(),
+      created_at: stamp,
+    }),
+  ),
+);
+export const product = attrs.extend({
+  id,
+  cost: money.optional(),
+  stock: z.number().int(),
+  held: money,
+  image: z.string().nullable(),
+  archived_at: stamp.nullable(),
+  catalog_key: z.string(),
+});
+export type Product = z.output<typeof product>;
+export const catalog = endpoint("products", empty, z.array(product));
+export const file = z.object({
+  kind: z.enum(["products", "qris", "repairs", "logo"]),
+  id: z.coerce.number().int().positive(),
+});

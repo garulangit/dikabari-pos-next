@@ -33,3 +33,14 @@ export async function call<E extends Endpoint>(
 export const rp = (amount: number) => "Rp" + amount.toLocaleString("id-ID");
 export const date = (s: string) =>
   new Date(s).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+export function encode(form: FormData, name = "photo") {
+  const f = form.get(name);
+  if (!(f instanceof File) || !f.size) return;
+  if (f.size > 2097152) throw new Failure("Gambar maksimal 2 MB.", 422);
+  return new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject;
+    r.readAsDataURL(f);
+  });
+}

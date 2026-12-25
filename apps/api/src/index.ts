@@ -1,3 +1,5 @@
+import { files } from "./lib/files";
+import { catalog } from "./routes/catalog";
 import { auth } from "./routes/auth";
 import { Invalid } from "./lib/router";
 import { Hono } from "hono";
@@ -40,6 +42,8 @@ app.get("/api/health", async (c) =>
   ),
 );
 auth(app);
+files(app);
+catalog(app);
 app.notFound((c) =>
   c.json({ error: { code: "not_found", message: "Tidak ditemukan" } }, 404),
 );

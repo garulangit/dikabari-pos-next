@@ -20,3 +20,8 @@ Empat perintah hijau, 1 API membaca platform 1 dan tarif aktual fixture, 1 web f
 
 Semua pemeriksaan lokal hijau (2 API + 1 web) setelah memperbaiki tipe hasil JSON tes dan JSX. Registrasi dua usaha, pemilik nonaktif, login bcrypt Laravel, persetujuan trial, perekrutan, cookie aman, penolakan akses ID kasir lintas usaha, peran, injeksi merchant_id, logout dan audit. Sesi 12 jam, hanya hash di 001_sessions.sql (aditif, RLS, rollback tercantum). bcryptjs untuk membaca hash Laravel dan membuat password baru. Worker perlu anggaran CPU bcrypt. Kueri identitas sesi/login dan daftar admin global sesuai peran, data toko dikunci per merchant dalam transaksi. Tidak ada file dihapus atau secret. npm merapikan duplikat Vitest transitif. CI fase 1 sukses (51721518174).
 - bcryptjs (152 KiB)
+
+## 3 · Katalog dan stok
+
+3 API + 1 web, empat perintah hijau. Foto PNG melalui binding R2 simulasi dan HTTP, 404 untuk toko kedua, modal disembunyikan dari kasir, stok 10 → 14, koreksi versi lama ditolak. Scope merchant diperiksa sebelum membaca objek dan pada mutasi. Tidak ada secret atau penghapusan. image-size memeriksa format dan dimensi tanpa decoder native. Risiko objek yatim jika transaksi gagal sesudah unggah. Jalur lama perlu dipetakan oleh lead saat menyalin aset. Edit item dengan reservasi dibatasi lebih ketat sampai penawaran selesai.
+- image-size (568 KiB)

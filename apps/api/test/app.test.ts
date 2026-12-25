@@ -116,3 +116,57 @@ it("gates registration, isolates two owners and revokes sessions", async () => {
   await post("me", {}, temp, 401);
   expect((await post("audit", {}, owner)).result.length).toBeGreaterThan(2);
 });
+const item = {
+  name: "Kopi",
+  kind: "product",
+  category: "Minuman",
+  price: 10000,
+  cost: 3500,
+  stock: 10,
+  low_stock_threshold: 3,
+  track_stock: true,
+  active: true,
+  available: true,
+  description: null,
+  sku: "kopi",
+  barcode: null,
+  flexible_price: false,
+  variants: [{ name: "Besar", price: 2000 }],
+  modifiers: [
+    {
+      name: "Ekstra",
+      multiple: false,
+      options: [{ name: "Susu", price: 1000 }],
+    },
+  ],
+};
+const files = new Map<string, Uint8Array>();
+env.FILES = {
+  put: async (k: string, b: Uint8Array) => files.set(k, b),
+  get: async (k: string) => ({
+    body: files.get(k),
+    httpMetadata: { contentType: "image/png" },
+  }),
+} as unknown as R2Bucket;
+const photo = readFileSync("../web/public/icons/192.png", "base64");
+it("stores private pictures, validates stock revisions and hides costs", async () => {
+  const { id } = (await post("products/save", { ...item, photo }, owner))
+    .result;
+  const read = (cookie: string) =>
+    app.request("/api/file/products/" + id, { headers: { cookie } }, env);
+  expect((await read(other)).status).toBe(404);
+  expect(
+    Buffer.from(await (await read(cashier)).arrayBuffer()).toString("base64"),
+  ).toBe(photo);
+  const d = { id, type: "restock", quantity: 4, expected: 10, note: "Masuk" };
+  await post("stock", d, other, 422);
+  await post("stock", d, owner);
+  await post("stock", d, owner, 422);
+  expect(
+    (await post("stock/history", { id }, owner)).result.map(
+      (x: { balance: number }) => x.balance,
+    ),
+  ).toEqual([14, 10]);
+  expect((await post("products", {}, cashier)).result[0].cost).toBeUndefined();
+  expect((await post("products", {}, other)).result).toEqual([]);
+});

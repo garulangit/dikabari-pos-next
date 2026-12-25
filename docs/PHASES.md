@@ -6,7 +6,7 @@ Status: 🧪 diuji lokal, menunggu CI dan staging · ⬜ belum · 🔄 jalan · 
   kontrak shared, koneksi DB staging.
 - 🧪 Fase 2 — Auth & merchant: register + approval, login, peran,
   merchant scope, audit log.
-- ⬜ Fase 3 — Katalog & stok: produk/varian/tambahan, foto R2, stok.
+- 🧪 Fase 3 — Katalog & stok: produk/varian/tambahan, foto R2, stok.
 - ⬜ Fase 4 — Kasir: terminal, draf, pembayaran idempoten tunai/QRIS,
   struk, sif/rekonsiliasi.
 - ⬜ Fase 5 — Laporan & langganan: laporan/CSV, langganan + trial,

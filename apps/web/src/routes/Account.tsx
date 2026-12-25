@@ -1,3 +1,4 @@
+import { Catalog } from "./Catalog";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { call, date, Failure } from "../lib/api";
@@ -187,7 +188,11 @@ export function Account({ u }: { u: s.User }) {
 export function Workspace({ u }: { u: s.User }) {
   const admin = u.role === "superadmin";
   const [page, go] = useState(admin ? "Platform" : "Akun");
-  const tabs = admin ? ["Platform", "Akun"] : u.enabled ? ["Akun"] : ["Akun"];
+  const tabs = admin
+    ? ["Platform", "Akun"]
+    : u.enabled && u.role === "owner"
+      ? ["Katalog", "Akun"]
+      : ["Akun"];
   return (
     <div className="stack">
       <nav>
@@ -219,6 +224,7 @@ export function Workspace({ u }: { u: s.User }) {
         </small>
       )}
       {page === "Platform" && <Admin />}
+      {page === "Katalog" && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </div>
   );
