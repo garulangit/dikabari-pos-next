@@ -11,8 +11,8 @@ export function notifications(app: API) {
       const m = u.merchant_id;
       const [dep] = await sql`select count(*)::int n, coalesce(sum(total-deposit),0)::bigint sisa from sales where merchant_id=${m} and deposit>0 and deposit<total and status='completed'`;
       if (dep.n) items.push({ id: "sys-deposit", kind: "payment", title: `${dep.n} pembayaran belum dilunasi`, body: `Sisa pelunasan Rp${Number(dep.sisa).toLocaleString("id-ID")}. Periksa Riwayat untuk menagih/menyelesaikan.`, created_at: now, read: false });
-      const [low] = await sql`select count(*)::int n from products where merchant_id=${m} and stock is not null and stock<=5 and archived_at is null`;
-      if (low.n) items.push({ id: "sys-low", kind: "stock", title: `${low.n} produk stok menipis`, body: "Stok tersisa 5 atau kurang. Periksa menu Katalog.", created_at: now, read: false });
+      const [low] = await sql`select count(*)::int n from products where merchant_id=${m} and track_stock and active and archived_at is null and stock<=low_stock_threshold`;
+      if (low.n) items.push({ id: "sys-low", kind: "stock", title: `${low.n} produk stok menipis`, body: "Stok sudah di batas menipis. Periksa menu Produk.", created_at: now, read: false });
       if (u.until) {
         const days = Math.ceil((Date.parse(u.until) - Date.now()) / 86400000);
         if (days <= 7) items.push({ id: "sys-sub", kind: "subscription", title: days < 0 ? "Langganan berakhir" : `Langganan berakhir ${days} hari lagi`, body: "Perpanjang agar kasir tetap bisa dipakai.", created_at: now, read: false });
