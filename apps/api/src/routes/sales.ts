@@ -122,8 +122,10 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
       .replaceAll("-", "") +
     "-" +
     token().slice(0, 12).toUpperCase();
+  const [q] =
+    await sql`select coalesce(max(queue_number),0)+1 as n from sales where merchant_id=${m} and (created_at+interval '7 hours')::date=(now()+interval '7 hours')::date`;
   const [sale] =
-    await sql`insert into sales ${sql({ merchant_id: m, user_id: u.id, shift_id: d.shift_id, number, idempotency_key: key, request_hash: hash, cashier_name: u.name, order_type: d.order_type, subtotal, discount: d.discount, total, paid, change: paid - due, payment_method: method, deposit, deposit_method: t?.method ?? null, repair_reference: t?.number ?? null, created_at: new Date(), updated_at: new Date() })} returning id`;
+    await sql`insert into sales ${sql({ merchant_id: m, user_id: u.id, shift_id: d.shift_id, number, queue_number: q.n, idempotency_key: key, request_hash: hash, cashier_name: u.name, order_type: d.order_type, subtotal, discount: d.discount, total, paid, change: paid - due, payment_method: method, deposit, deposit_method: t?.method ?? null, repair_reference: t?.number ?? null, created_at: new Date(), updated_at: new Date() })} returning id`;
   await sql`insert into sale_items ${sql(rows.map((r) => ({ ...r, sale_id: sale.id })))}`;
   for (const r of rows)
     if (r.track_stock)
@@ -186,6 +188,9 @@ export function sales(app: API) {
       ),
       products: await products(sql, m),
       frequent: frequent.map((f) => f.product_id),
+      next_queue: (
+        await sql`select coalesce(max(queue_number),0)+1 as n from sales where merchant_id=${m} and (created_at+interval '7 hours')::date=(now()+interval '7 hours')::date`
+      )[0].n,
     };
   });
   route(app, s.pay, "shop", async (sql, d, u) =>
@@ -202,7 +207,7 @@ export function sales(app: API) {
     s.history,
     "shop",
     (sql, d, u) =>
-      sql`select * from sales where merchant_id=${u.merchant_id} and (${u.role === "owner"} or user_id=${u.id}) and number ilike ${"%" + d.q + "%"} and (${!d.method} or payment_method=${d.method ?? ""}) and (${!d.day} or (created_at+interval '7 hours')::date=${d.day ?? null}::date) and id<${d.before ?? Number.MAX_SAFE_INTEGER} order by id desc limit 100`,
+      sql`select * from sales where merchant_id=${u.merchant_id} and (${u.role === "owner"} or user_id=${u.id}) and (number ilike ${"%" + d.q + "%"} or ('A'||lpad(queue_number::text,3,'0')) ilike ${"%" + d.q + "%"}) and (${!d.method} or payment_method=${d.method ?? ""}) and (${!d.day} or (created_at+interval '7 hours')::date=${d.day ?? null}::date) and id<${d.before ?? Number.MAX_SAFE_INTEGER} order by id desc limit 100`,
   );
   route(app, s.reverse, "perm:refund", async (sql, d, u) => {
     const m = u.merchant_id;
