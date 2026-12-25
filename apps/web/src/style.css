@@ -472,7 +472,7 @@ textarea {
 [data-menu="Katalog"] svg {
   color: var(--orange);
 }
-[data-menu="Laporan"] svg {
+[data-menu="Dashboard"] svg {
   color: var(--teal);
 }
 [data-menu="Akun"] svg {
@@ -897,3 +897,70 @@ input[type="checkbox"]:checked:before {
     gap: 0.2rem;
   }
 }
+
+/* Revisi Bos 25 Des: Tema 1 panel kiri tetap di HP; Tema 2 tab inti di bawah */
+@media screen and (max-width: 1049px) {
+  [data-layout="side"] body:has(.rail) { padding-left: 68px; padding-bottom: 0; }
+  [data-layout="side"] .rail {
+    position: fixed; inset: 0 auto 0 0; width: 68px; z-index: 20;
+    background: var(--panel); border-right: var(--stroke);
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap;
+    padding: 0.8rem 0.35rem; gap: 0.6rem; overflow-y: auto;
+  }
+  [data-layout="side"] .identity { justify-content: center; padding-bottom: 0.7rem; border-bottom: var(--stroke); }
+  [data-layout="side"] .identity span { display: none; }
+  [data-layout="side"] .rail nav {
+    position: static; width: auto; background: none; border-top: 0;
+    flex-direction: column; flex-wrap: nowrap; overflow: visible;
+    padding: 0; margin-bottom: auto;
+  }
+  [data-layout="side"] nav button {
+    flex: none; flex-direction: column; font-size: 0.62rem; gap: 3px;
+    padding: 0.55rem 0; border-color: transparent; min-height: 52px;
+  }
+  [data-layout="side"] nav button[aria-current] { border-left: var(--active); }
+  [data-layout="side"] .rail > button { flex-direction: column; font-size: 0.62rem; gap: 3px; padding: 0.55rem 0; }
+  [data-layout="tabs"] body:has(.rail) { padding-bottom: calc(88px + env(safe-area-inset-bottom)); --dock: calc(86px + env(safe-area-inset-bottom)); }
+  [data-layout="tabs"] .rail nav {
+    position: fixed; bottom: 0; left: 0; width: 100%; z-index: 20;
+    background: var(--panel); border-top: var(--stroke);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    margin: 0; overflow-x: auto;
+  }
+  [data-layout="tabs"] nav button { flex: 1 0 64px; height: 64px; }
+}
+
+/* Dashboard bento ala FIMO */
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.bento-hero{grid-column:span 2;grid-row:span 2;background:linear-gradient(145deg,var(--mint),var(--panel));border-color:var(--accent)}
+.bento-big{font-size:clamp(2rem,5vw,3.2rem);margin:.2rem 0}
+.spark{width:100%;height:90px}
+.bento-chart{grid-column:span 2}
+.bars{display:flex;align-items:flex-end;gap:.5rem;height:180px;padding-top:1rem}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:.35rem;min-width:0}
+.bar{width:min(38px,80%);background:linear-gradient(180deg,var(--accent),var(--mint));border:1px solid var(--accent);border-radius:8px 8px 3px 3px}
+.bar-val{font-size:.62rem;color:var(--muted);white-space:nowrap}
+.donut{width:150px;height:150px;border-radius:50%;margin:.5rem auto;display:grid;place-items:center}
+.donut-hole{width:96px;height:96px;border-radius:50%;background:var(--panel);display:grid;place-items:center;align-content:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--teal,#2dd4bf)}
+.dot.cash{background:var(--accent)}
+.rank{display:grid;grid-template-columns:1fr 90px 2rem;align-items:center;gap:.6rem;margin:.45rem 0}
+.rank-bar{height:10px;background:var(--mint);border-radius:99px;overflow:hidden}
+.rank-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+@media(max-width:900px){.bento{grid-template-columns:repeat(2,1fr)}.bento-hero,.bento-chart{grid-column:span 2}}
+@media(max-width:520px){.bento{grid-template-columns:1fr 1fr}.bento-hero,.bento-chart,.bento-donut,.bento-top{grid-column:span 2}}
+
+/* Panel kiri default ala referensi Bos */
+.nav-group{display:block;font-size:.68rem;font-weight:700;letter-spacing:.12em;color:var(--muted);padding:.9rem .6rem .35rem}
+[data-layout="tabs"] .nav-group{display:none}
+@media screen and (max-width:1049px){[data-layout="side"] .nav-group{display:none}}
+@media screen and (min-width:1050px){
+  [data-layout="side"] nav button{border-radius:12px;padding:.7rem .8rem}
+  [data-layout="side"] nav button[aria-current]{background:var(--accent);color:var(--panel);border-left:0}
+  [data-layout="side"] nav button[aria-current] svg{color:var(--panel)}
+}
+
+.notif-wrap{position:relative}
+.notif-badge{position:absolute;top:-4px;right:-4px;background:#dc2626;color:#fff;font-size:.65rem;font-weight:700;border-radius:99px;padding:1px 6px}
+.notif-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(360px,88vw);max-height:70dvh;overflow:auto;z-index:50;box-shadow:var(--shadow)}
+.notif-panel article{border-bottom:var(--stroke);padding:.6rem 0}

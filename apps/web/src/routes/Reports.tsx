@@ -55,7 +55,7 @@ export function Reports() {
   );
   return (
     <>
-      <h1>Ringkasan usaha</h1>
+      <h1>Dashboard</h1>
       <div className="row">
         {[
           ["day", "Hari ini"],
@@ -90,109 +90,82 @@ export function Reports() {
 function Summary({ data, name }: { data: s.Report; name: string }) {
   const { rows, low, top, flows } = data,
     t = s.totals(rows);
-  const daily = groupRows(rows, (r) => date(r.created_at).split(",")[0]);
+  const daily = Object.entries(groupRows(rows, (r) => date(r.created_at).split(",")[0]))
+    .map(([day, items]) => ({ day, revenue: s.totals(items!).revenue, count: s.totals(items!).count }));
+  const maxDay = Math.max(1, ...daily.map((d) => d.revenue));
+  const margin = t.revenue ? Math.round((t.profit / t.revenue) * 100) : 0;
+  const methods = flows.map((f) => {
+    const m = f.payment_method;
+    const revenue = rows.filter((r) => r.status === "completed").reduce(
+      (n, r) => n + (r.payment_method === m ? r.total - r.deposit : 0) + (r.deposit_method === m ? r.deposit : 0), 0);
+    return { m, revenue, f };
+  });
+  const methodTotal = Math.max(1, methods.reduce((a, x) => a + x.revenue, 0));
+  const cashPct = Math.round(((methods.find((x) => x.m === "cash")?.revenue || 0) / methodTotal) * 100);
+  const points = daily.map((d, i) => `${daily.length < 2 ? 50 : (i / (daily.length - 1)) * 100},${36 - (d.revenue / maxDay) * 32}`).join(" ");
+  const cashiers = Object.entries(groupRows(rows, (r) => r.cashier_name))
+    .map(([k, v]) => ({ k, count: s.totals(v!).count, revenue: s.totals(v!).revenue }))
+    .sort((a, b) => b.revenue - a.revenue);
+  const maxTop = Math.max(1, ...top.map((r) => r.units));
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }));
+    a.download = "penjualan-" + name + ".csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   return (
-    <>
-      <div className="tiles">
-        {Object.entries({
-          Omzet: rp(t.revenue),
-          HPP: rp(t.cost),
-          "Laba kotor": rp(t.profit),
-          "Transaksi selesai": t.count,
-          "Rata-rata": rp(t.average),
-        }).map(([k, v]) => (
-          <article className="card" key={k}>
-            <small>{k}</small>
-            <h2>{v}</h2>
-          </article>
+    <div className="bento">
+      <section className="card bento-hero">
+        <small>Omzet periode ini</small>
+        <h2 className="bento-big">{rp(t.revenue)}</h2>
+        <p className="muted">{t.count} transaksi selesai · rata-rata {rp(t.average)}</p>
+        {daily.length > 0 && (
+          <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          </svg>
+        )}
+        <button className="primary" onClick={download}>Unduh CSV</button>
+      </section>
+      <section className="card bento-kpi"><small>Laba kotor</small><h2>{rp(t.profit)}</h2><p className="muted">Margin {margin}% · HPP {rp(t.cost)}</p></section>
+      <section className="card bento-kpi"><small>Transaksi</small><h2>{t.count}</h2><p className="muted">Rata-rata {rp(t.average)} / transaksi</p></section>
+      <section className="card bento-chart">
+        <h3>Omzet harian</h3>
+        {daily.length ? (
+          <div className="bars">
+            {daily.map((d) => (
+              <div className="bar-col" key={d.day} title={`${d.day} · ${rp(d.revenue)} · ${d.count} transaksi`}>
+                <span className="bar-val">{d.revenue ? rp(d.revenue).replace("Rp", "") : ""}</span>
+                <div className="bar" style={{ height: `${Math.max(3, (d.revenue / maxDay) * 100)}%` }} />
+                <small>{d.day.slice(0, 5)}</small>
+              </div>
+            ))}
+          </div>
+        ) : <p className="muted">Belum ada penjualan di periode ini.</p>}
+      </section>
+      <section className="card bento-donut">
+        <h3>Tunai vs QRIS</h3>
+        <div className="donut" style={{ background: `conic-gradient(var(--accent) 0 ${cashPct}%, var(--teal, #2dd4bf) ${cashPct}% 100%)` }}>
+          <div className="donut-hole"><strong>{cashPct}%</strong><small>tunai</small></div>
+        </div>
+        {methods.map(({ m, revenue, f }) => (
+          <p key={m}><span className={"dot " + m} /> {m === "cash" ? "Tunai" : "QRIS"} · {rp(revenue)}<br /><small className="muted">DP {rp(f.deposits)} · retur DP {rp(f.returns)} · retur penjualan {rp(f.refunds)}</small></p>
         ))}
-      </div>
-      <button
-        className="primary"
-        onClick={() => {
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(
-            new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }),
-          );
-          a.download = "penjualan-" + name + ".csv";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        }}
-      >
-        Unduh CSV
-      </button>
-      <div className="tiles">
-        <section className="card">
-          <h3>Omzet harian</h3>
-          {Object.entries(daily).map(([day, items]) => (
-            <label key={day}>
-              {day} · {rp(s.totals(items!).revenue)}
-              <progress
-                className="w-full"
-                max={t.revenue || 1}
-                value={s.totals(items!).revenue}
-              />
-            </label>
-          ))}
-        </section>
-        <section className="card">
-          <h3>Per kasir</h3>
-          {Object.entries(groupRows(rows, (r) => r.cashier_name)).map(
-            ([k, v]) => (
-              <p key={k}>
-                {k} · {s.totals(v!).count} · {rp(s.totals(v!).revenue)}
-              </p>
-            ),
-          )}
-        </section>
-        <section className="card">
-          <h3>Terlaris</h3>
-          {top.map((r) => (
-            <p key={r.name}>
-              {r.name} · {r.units}
-            </p>
-          ))}
-        </section>
-        <section className="card">
-          <h3>Menipis saat ini</h3>
-          {low.map((r, i) => (
-            <p key={i}>
-              {r.name} · {r.stock}
-            </p>
-          ))}
-        </section>
-        {flows.map((f) => {
-          const m = f.payment_method;
-          const revenue = rows
-            .filter((r) => r.status === "completed")
-            .reduce(
-              (n, r) =>
-                n +
-                (r.payment_method === m ? r.total - r.deposit : 0) +
-                (r.deposit_method === m ? r.deposit : 0),
-              0,
-            );
-          return (
-            <article className="card" key={m}>
-              <h3>
-                {m === "cash" ? "Tunai" : "QRIS"} · {rp(revenue)}
-              </h3>
-              <p>DP masuk {rp(f.deposits)}</p>
-              <p>
-                Penjualan & pelunasan{" "}
-                {rp(
-                  rows
-                    .filter((r) => r.payment_method === m)
-                    .reduce((n, r) => n + r.total - r.deposit, 0),
-                )}
-              </p>
-              <p>Retur DP {rp(f.returns)}</p>
-              <p>Retur penjualan {rp(f.refunds)}</p>
-            </article>
-          );
-        })}
-      </div>
-    </>
+      </section>
+      <section className="card bento-top">
+        <h3>Terlaris</h3>
+        {top.length ? top.slice(0, 6).map((r) => (
+          <div className="rank" key={r.name}><span>{r.name}</span><div className="rank-bar"><i style={{ width: `${(r.units / maxTop) * 100}%` }} /></div><strong>{r.units}</strong></div>
+        )) : <p className="muted">Belum ada data.</p>}
+      </section>
+      <section className="card">
+        <h3>Per kasir</h3>
+        {cashiers.length ? cashiers.map((c) => <p key={c.k}>{c.k} · {c.count} transaksi · <strong>{rp(c.revenue)}</strong></p>) : <p className="muted">Belum ada data.</p>}
+      </section>
+      <section className="card">
+        <h3>Stok menipis</h3>
+        {low.length ? low.slice(0, 6).map((r, i) => <p key={i}>{r.name} · <strong>{r.stock}</strong></p>) : <p className="muted">Stok aman.</p>}
+      </section>
+    </div>
   );
 }
 export function Plan() {

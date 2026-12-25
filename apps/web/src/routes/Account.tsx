@@ -105,6 +105,10 @@ export function Admin() {
   return (
     <div className="stack platform">
       <Plan />
+      <Form title="Kirim notifikasi ke semua usaha" submit="Kirim notifikasi" onSave={async (f) => { await call(s.notify, { title: f.title, body: f.body || "", merchant_id: null }); return "Notifikasi terkirim."; }}>
+        <Field name="title" label="Judul" />
+        <Field name="body" label="Isi pesan" required={false} />
+      </Form>
       <h2>Daftar usaha</h2>
       <div className="row">
         <input
@@ -271,6 +275,13 @@ export function Account({ u }: { u: s.User }) {
     <>
       <Layout />
       <div className="tiles">
+      <section className="card">
+        <h2>{u.name}</h2>
+        <p className="muted">{u.business || "Platform"} · {u.role === "owner" ? "Pemilik" : u.role === "cashier" ? "Kasir" : "Superadmin"}</p>
+        <Action run={async () => { await call(s.logout, {}); location.replace("/login"); }}>
+          <Icon name="Keluar" /> Keluar
+        </Action>
+      </section>
         <Form
           title="Ganti kata sandi"
           onSave={async ({ current, password }) => {
@@ -310,7 +321,7 @@ export function Workspace({ u }: { u: s.User }) {
           "Riwayat",
           ...(u.repairs_enabled ? ["Servis"] : []),
           "Katalog",
-          "Laporan",
+          "Dashboard",
           "Akun",
         ]
       : u.enabled
@@ -333,7 +344,10 @@ export function Workspace({ u }: { u: s.User }) {
           </span>
         </strong>
         <nav aria-label="Menu utama">
-          {tabs.map((t) => (
+          {tabs.flatMap((t) => [
+            ...(t === "Kasir" || t === "Platform" ? [<small className="nav-group" key={"g-" + t}>{admin ? "PLATFORM" : "TRANSAKSI"}</small>] : []),
+            ...(t === "Katalog" ? [<small className="nav-group" key="g-usaha">PENGATURAN USAHA</small>] : []),
+            (
             <button
               key={t}
               aria-current={t === page ? "page" : undefined}
@@ -346,17 +360,9 @@ export function Workspace({ u }: { u: s.User }) {
               <Icon name={t} />
               {t}
             </button>
-          ))}
+            ),
+          ])}
         </nav>
-        <Action
-          run={async () => {
-            await call(s.logout, {});
-            location.replace("/login");
-          }}
-        >
-          <Icon name="Keluar" />
-          Keluar
-        </Action>
       </div>
       <div className="page-title">
         {["Kasir", "Platform", "Akun"].includes(page) && <h1>{page}</h1>}
@@ -372,7 +378,7 @@ export function Workspace({ u }: { u: s.User }) {
       {page === "Sif" && <Shifts go={go} u={u} />}
       {page === "Riwayat" && <History u={u} />}
       {page === "Servis" && <Workshop u={u} />}
-      {page === "Laporan" && <Reports />}
+      {page === "Dashboard" && <Reports />}
       {page === "Katalog" && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </div>

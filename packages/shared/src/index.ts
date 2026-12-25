@@ -755,3 +755,36 @@ export const changeStaff = endpoint(
     .strict(),
   ok,
 );
+export const notifications = endpoint(
+  "notifications",
+  empty,
+  z.object({
+    unread: z.number().int().min(0),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        kind: z.string(),
+        title: z.string(),
+        body: z.string(),
+        created_at: stamp,
+        read: z.boolean(),
+      }),
+    ),
+  }),
+);
+export const notificationsRead = endpoint(
+  "notifications/read",
+  z.object({ ids: z.array(id).max(100) }).strict(),
+  ok,
+);
+export const notify = endpoint(
+  "admin/notify",
+  z
+    .object({
+      title: text(120),
+      body: z.string().trim().max(500).default(""),
+      merchant_id: id.nullable().default(null),
+    })
+    .strict(),
+  ok,
+);

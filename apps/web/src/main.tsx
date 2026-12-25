@@ -1,6 +1,7 @@
 import { Mode } from "./lib/Appearance";
 import { Home, Legal } from "./routes/Home";
 import { Install } from "./lib/Install";
+import { Notifications } from "./lib/Notifications";
 import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
@@ -40,7 +41,7 @@ function App() {
           <img className="size-9 rounded-lg" src="/icons/192.png" alt="" />
           DIKABARI <b>POS</b>
         </strong>
-        <Mode />
+        <span className="row"><Notifications /><Mode /></span>
       </header>
       <main>
         {["/privasi", "/ketentuan"].includes(location.pathname) ? (

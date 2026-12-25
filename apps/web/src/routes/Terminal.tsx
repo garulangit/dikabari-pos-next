@@ -194,18 +194,34 @@ function Register({
     write({ held, active: { ...active, ...patch } });
   const add = (l: s.Line) => {
     select(undefined);
-    void change({ items: [...active.items, l] });
+    const same = active.items.findIndex(
+      (x) =>
+        x.product_id === l.product_id &&
+        x.variant === l.variant &&
+        x.service_price === l.service_price &&
+        (x.note || "") === (l.note || "") &&
+        JSON.stringify(x.modifiers) === JSON.stringify(l.modifiers),
+    );
+    void change({
+      items:
+        same >= 0
+          ? active.items.map((x, i) =>
+              i === same ? { ...x, quantity: Math.min(999, x.quantity + l.quantity) } : x,
+            )
+          : [...active.items, l],
+    });
   };
-  const pick = (p: s.Product) => {
-    if (p.variants.length || p.modifiers.length || p.flexible_price) select(p);
-    else
-      add({
-        product_id: p.id,
-        catalog_key: p.catalog_key,
-        quantity: 1,
-        modifiers: [],
-      });
-  };
+  // Klik menu = langsung masuk pesanan dengan kombinasi default
+  // (varian pertama, tanpa tambahan). Kombinasi lain diatur dari
+  // panel pesanan lewat tombol Kombinasi, bukan popup saat memilih.
+  const pick = (p: s.Product) =>
+    add({
+      product_id: p.id,
+      catalog_key: p.catalog_key,
+      quantity: 1,
+      variant: p.variants.length ? 0 : undefined,
+      modifiers: [],
+    });
   const lines = active.items.map((l) => {
     const product = data.products.find((x) => x.id === l.product_id);
     const value = product && s.price(product, l);
@@ -346,7 +362,7 @@ function Register({
                     x === "*"
                       ? "favorit"
                       : x === "+"
-                        ? "Laporan"
+                        ? "Dashboard"
                         : x
                           ? "label"
                           : "Platform"
@@ -500,7 +516,7 @@ function Register({
                   +
                 </button>
                 <button onClick={() => product && select(product)}>
-                  + Opsi
+                  Kombinasi
                 </button>
                 <button aria-label="Hapus item" onClick={() => update(0)}>
                   ×

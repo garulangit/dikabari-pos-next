@@ -5,6 +5,7 @@ import { reports } from "./routes/reports";
 import { sales } from "./routes/sales";
 import { files } from "./lib/files";
 import { catalog } from "./routes/catalog";
+import { notifications } from "./routes/notifications";
 import { auth } from "./routes/auth";
 import { Invalid } from "./lib/router";
 import { Hono } from "hono";
@@ -53,6 +54,7 @@ reports(app);
 sales(app);
 files(app);
 catalog(app);
+notifications(app);
 app.notFound((c) =>
   c.json({ error: { code: "not_found", message: "Tidak ditemukan" } }, 404),
 );

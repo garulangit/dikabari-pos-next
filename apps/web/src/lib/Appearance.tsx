@@ -13,7 +13,7 @@ const paths: Record<string, string> = {
   Riwayat: "M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l-3 3",
   Servis: "M14 10a6 6 0 0 1 7-8l-4 4 2 2 4-4a6 6 0 0 1-7 8L6 22l-4-4z",
   Katalog: "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5",
-  Laporan: "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
+  Dashboard: "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
   Akun: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 5 0 0 1 16 0v2z",
   Platform: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Keluar: "M10 3H4v18h6M9 12h12m-5-5 5 5-5 5",
