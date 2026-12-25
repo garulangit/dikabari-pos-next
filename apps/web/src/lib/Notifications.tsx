@@ -24,12 +24,12 @@ export function Notifications() {
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, []);
-  if (!data) return null;
+  const view = data ?? { unread: 0, items: [] };
   const toggle = async () => {
     const next = !open;
     setOpen(next);
     if (next) {
-      const ids = data.items
+      const ids = view.items
         .filter((x) => !x.read && /^\d+$/.test(x.id))
         .map((x) => Number(x.id));
       if (ids.length) {
@@ -43,21 +43,21 @@ export function Notifications() {
       <button
         className="mode-toggle"
         aria-expanded={open}
-        aria-label={`Notifikasi${data.unread ? `, ${data.unread} belum dibaca` : ""}`}
+        aria-label={`Notifikasi${view.unread ? `, ${view.unread} belum dibaca` : ""}`}
         onClick={toggle}
       >
         <Glyph name="bell" />
-        {data.unread > 0 && (
+        {view.unread > 0 && (
           <span className="notif-badge">
-            {data.unread > 9 ? "9+" : data.unread}
+            {view.unread > 9 ? "9+" : view.unread}
           </span>
         )}
       </button>
       {open && (
         <div className="notif-panel card">
           <h3>Notifikasi</h3>
-          {data.items.length ? (
-            data.items.map((x) => {
+          {view.items.length ? (
+            view.items.map((x) => {
               const target = { stock: "stok", payment: "riwayat", subscription: "akun", repair: "servis", approval: "platform" }[x.kind];
               const inner = (<><strong>{x.title}</strong>{x.body && <p>{x.body}</p>}<small>{date(x.created_at)}</small></>);
               return target ? (
