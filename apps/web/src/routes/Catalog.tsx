@@ -1,3 +1,4 @@
+import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { base, call, encode, rp, date } from "../lib/api";
@@ -61,7 +62,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
     [groups, group] = useState(p?.modifiers || []);
   return (
     <Form
-      title={p ? "Edit item" : "Item baru"}
+      title="Informasi katalog"
       onSave={async (f, form) => {
         await call(s.saveProduct, {
           id: p?.id,
@@ -143,7 +144,8 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           defaultValue={p?.low_stock_threshold ?? 5}
         />
       </div>
-      <div className="row">
+      <section className="card product-status">
+        <h2>Status penjualan</h2>
         <Field
           type="checkbox"
           name="active"
@@ -168,15 +170,18 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           defaultChecked={p?.flexible_price}
           label="Harga jasa fleksibel"
         />
-      </div>
-      <Field
-        label="Foto · maks. 2 MB"
-        type="file"
-        name="photo"
-        accept="image/png,image/jpeg,image/webp"
-        required={false}
-      />
-      {p?.image && <Field type="checkbox" name="remove" label="Lepas foto" />}
+      </section>
+      <section className="card product-photo">
+        <h2>Foto item</h2>
+        <Field
+          label="Foto · maks. 2 MB"
+          type="file"
+          name="photo"
+          accept="image/png,image/jpeg,image/webp"
+          required={false}
+        />
+        {p?.image && <Field type="checkbox" name="remove" label="Lepas foto" />}
+      </section>
       <h3>Varian · pilih satu</h3>
       <ChoicesEditor choices={variants} set={set} />
       <h3>Tambahan</h3>
@@ -259,6 +264,8 @@ function Stock({ p, done }: { p: Product; done: () => void }) {
 }
 export function Catalog() {
   const { data, error, refresh } = useLoad(() => call(s.catalog, {}));
+  const [kind, setKind] = useState(""),
+    [category, setCategory] = useState("");
   const [edit, open] = useState<Product | null>(),
     [stock, view] = useState<Product>(),
     [q, search] = useState(""),
@@ -270,8 +277,12 @@ export function Catalog() {
   };
   if (edit !== undefined || stock)
     return (
-      <div className="stack max-w-xl mx-auto w-full">
-        <button onClick={done}>← Katalog</button>
+      <div className="stack product-editor">
+        <button className="link" onClick={done}>
+          <Glyph name="arrow-left" />
+          Katalog
+        </button>
+        {!stock && <h1>{edit ? "Ubah item" : "Tambah produk atau jasa"}</h1>}
         {stock ? (
           <Stock p={stock} done={done} />
         ) : (
@@ -279,45 +290,74 @@ export function Catalog() {
         )}
       </div>
     );
+  const products = data?.filter(
+    (p) =>
+      (!kind || p.kind === kind) &&
+      (!category || p.category === category) &&
+      !!p.archived_at === (filter === "archive") &&
+      (filter !== "low" ||
+        (p.track_stock && p.stock <= p.low_stock_threshold)) &&
+      [p.name, p.sku, p.category, p.barcode]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+  );
   return (
     <>
-      <div className="row">
-        <h1 className="mr-auto">Katalog</h1>
+      <div className="row justify-between">
+        <div>
+          <h1>Katalog</h1>
+          <small>{products?.length} item</small>
+        </div>
         <button className="primary" onClick={() => open(null)}>
-          + Item baru
+          <Glyph name="plus" />
+          Tambah produk atau jasa
         </button>
       </div>
-      <div className="row">
-        <input
-          className="grow"
-          aria-label="Cari produk"
-          placeholder="Nama, kategori, SKU, kode batang"
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Status produk"
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">Semua item</option>
-          <option value="low">Stok menipis</option>
-          <option value="archive">Arsip</option>
-        </select>
-      </div>
-      {error}
-      <div className="catalog-list">
-        {data
-          ?.filter(
-            (p) =>
-              !!p.archived_at === (filter === "archive") &&
-              (filter !== "low" ||
-                (p.track_stock && p.stock <= p.low_stock_threshold)) &&
-              [p.name, p.sku, p.category, p.barcode]
-                .join(" ")
-                .toLowerCase()
-                .includes(q.toLowerCase()),
-          )
-          .map((p) => (
+      <section className="card ledger">
+        <div className="filters">
+          <input
+            className="grow"
+            aria-label="Cari produk"
+            placeholder="Nama, kategori, SKU, kode batang"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Jenis item"
+            onChange={(e) => setKind(e.target.value)}
+          >
+            <option value="">Semua jenis</option>
+            <option value="product">Barang</option>
+            <option value="part">Suku cadang</option>
+            <option value="service">Jasa</option>
+          </select>
+          <select
+            aria-label="Kategori"
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">Semua kategori</option>
+            {Array.from(new Set(data?.map((p) => p.category))).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Status produk"
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">Semua item</option>
+            <option value="low">Stok menipis</option>
+            <option value="archive">Arsip</option>
+          </select>
+        </div>
+        {error}
+        <div className="catalog-list">
+          {!products?.length && data && (
+            <p className="empty-state">
+              {data.length ? "Item tidak ditemukan" : "Katalog masih kosong"}
+            </p>
+          )}
+          {products?.map((p) => (
             <article className="card" key={p.id}>
               <div className="row">
                 {p.image && (
@@ -329,30 +369,48 @@ export function Catalog() {
                     src={base + "/api/file/products/" + p.id}
                   />
                 )}
+                {!p.image && <Glyph name="package" />}
                 <div>
-                  <small>
-                    {p.category} · {p.sku}
-                  </small>
                   <h3>{p.name}</h3>
+                  <small>
+                    {[p.category, p.sku].filter(Boolean).join(" · ")}
+                  </small>
                 </div>
               </div>
-              <b>
-                {rp(p.price)}{" "}
-                {!p.active ? "· Nonaktif" : !p.available ? "· Habis" : ""}
-              </b>
-              {p.track_stock && (
-                <p>
-                  Stok {p.stock} · Dipesan {p.held}{" "}
-                  {p.stock <= p.low_stock_threshold ? "· Menipis" : ""}
-                </p>
-              )}
+              <b>{rp(p.price)}</b>
+              <span>
+                {p.track_stock ? (
+                  <button
+                    className="link"
+                    disabled={!!p.archived_at}
+                    onClick={() => view(p)}
+                  >
+                    Stok {p.stock}
+                    {p.stock <= p.low_stock_threshold && (
+                      <Glyph name="triangle-alert" size={16} />
+                    )}
+                  </button>
+                ) : (
+                  "Tidak dilacak"
+                )}
+              </span>
+              <span>
+                <span className="badge">
+                  {p.archived_at
+                    ? "Diarsipkan"
+                    : !p.active
+                      ? "Nonaktif"
+                      : p.track_stock && p.stock <= 0
+                        ? "Habis"
+                        : !p.available
+                          ? "Tidak tersedia"
+                          : "Tersedia"}
+                </span>
+              </span>
               <div className="row">
                 {!p.archived_at && (
                   <>
                     <button onClick={() => open(p)}>Edit</button>
-                    {p.track_stock && (
-                      <button onClick={() => view(p)}>Stok</button>
-                    )}
                   </>
                 )}
                 <Action
@@ -369,7 +427,8 @@ export function Catalog() {
               </div>
             </article>
           ))}
-      </div>
+        </div>
+      </section>
     </>
   );
 }
