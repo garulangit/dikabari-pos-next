@@ -1,8 +1,8 @@
-import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { call, rp, date, ping } from "../lib/api";
 import { Form, Field, useLoad, Action } from "../lib/ui";
+import { Icon } from "../lib/Appearance";
 export function csv(rows: s.Report["rows"]) {
   const cell = (v: string | number) =>
     typeof v === "number"
@@ -48,407 +48,307 @@ function period(mode: string) {
     now.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
   return { from: now.toISOString().slice(0, 10), to };
 }
-
-type Navigation = { dashboard: boolean; go: (id: string) => void };
-export function Reports({ dashboard, go }: Navigation) {
-  const [preset, choose] = useState("month");
+const fmtDay = (iso: string) => iso.split("-").reverse().join("/");
+export function Reports({ go }: { go?: (page: string) => void }) {
+  const [mode, setMode] = useState("month");
   const [range, set] = useState(period("month"));
   const { data, error } = useLoad(
     () => call(s.report, range),
     JSON.stringify(range),
   );
-
   return (
-    <>
-      <div className="row justify-between">
+    <div className="dash">
+      <div className="dash-head">
         <div>
-          <h1>{dashboard ? "Ringkasan" : "Laporan"} penjualan</h1>
-          <p className="muted">
-            {range.from.split("-").reverse().join("/")}{" "}
-            {range.from !== range.to &&
-              " – " + range.to.split("-").reverse().join("/")}{" "}
-            · WIB
+          <h2 className="dash-title">Ringkasan penjualan</h2>
+          <p className="muted dash-range">
+            {fmtDay(range.from)} – {fmtDay(range.to)} · WIB
           </p>
         </div>
-        {dashboard ? (
+        {go && (
           <button className="primary" onClick={() => go("Kasir")}>
-            <Glyph name="shopping-cart" size={16} />
-            Buka kasir
-          </button>
-        ) : (
-          <button
-            disabled={!data}
-            className="primary"
-            onClick={() =>
-              data && download(data.rows, range.from + "-" + range.to)
-            }
-          >
-            <Glyph name="download" size={16} />
-            Unduh CSV
+            <Icon name="Kasir" /> Buka kasir
           </button>
         )}
       </div>
-      <div className="row justify-between">
-        <div className="segments">
-          {["day", "week", "month"].map((v, i) => (
+      <div className="dash-tools">
+        <div className="segmented" role="group" aria-label="Periode">
+          {[
+            ["day", "Hari ini"],
+            ["week", "Minggu ini"],
+            ["month", "Bulan ini"],
+          ].map(([v, l]) => (
             <button
               key={v}
-              aria-pressed={preset === v}
+              aria-pressed={mode === v}
               onClick={() => {
-                choose(v);
+                setMode(v);
                 set(period(v));
               }}
             >
-              {["Hari ini", "Minggu ini", "Bulan ini"][i]}
+              {l}
             </button>
           ))}
         </div>
-        {dashboard ? (
-          <button className="link" onClick={() => go("Laporan")}>
-            Lihat laporan <Glyph name="arrow-right" size={16} />
-          </button>
-        ) : (
-          <div className="row">
-            {(["from", "to"] as const).map((key) => (
-              <Field
-                key={key}
-                label={key === "from" ? "Dari tanggal" : "Sampai tanggal"}
-                type="date"
-                value={range[key]}
-                onChange={(e) => {
-                  choose("");
-                  set({ ...range, [key]: e.target.value });
-                }}
-              />
-            ))}
-          </div>
-        )}
+        <div className="row dash-dates">
+          <Field
+            label="Dari"
+            type="date"
+            value={range.from}
+            onChange={(e) => {
+              setMode("custom");
+              set({ ...range, from: e.target.value });
+            }}
+          />
+          <Field
+            label="Sampai"
+            type="date"
+            value={range.to}
+            onChange={(e) => {
+              setMode("custom");
+              set({ ...range, to: e.target.value });
+            }}
+          />
+        </div>
       </div>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !data ? (
-        "Memuat…"
+      {error || !data ? (
+        "Periksa rentang tanggal dan koneksi."
       ) : (
-        <Summary
-          data={data}
-          dashboard={dashboard}
-          go={go}
-          hourly={preset === "day"}
-        />
+        <Summary data={data} name={range.from + "-" + range.to} range={range} go={go} />
       )}
-    </>
+    </div>
   );
-}
-function download(rows: s.Report["rows"], name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }),
-  );
-  a.download = "penjualan-" + name + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function Summary({
   data,
-  dashboard,
+  name,
+  range,
   go,
-  hourly,
-}: Navigation & { data: s.Report; hourly: boolean }) {
+}: {
+  data: s.Report;
+  name: string;
+  range: { from: string; to: string };
+  go?: (page: string) => void;
+}) {
   const { rows, low, top, flows } = data,
     t = s.totals(rows);
-  const daily = Object.entries(
-    groupRows(rows, (r) =>
-      hourly
-        ? new Date(r.created_at).toLocaleString("id-ID", {
-            timeZone: "Asia/Jakarta",
-            hour: "2-digit",
-            hourCycle: "h23",
-          })
-        : date(r.created_at).split(",")[0],
-    ),
-  ).map(([day, items]) => ({
-    day,
-    revenue: s.totals(items!).revenue,
-    count: s.totals(items!).count,
-  }));
+  // Seri harian penuh dalam rentang agar tren terbaca seperti referensi.
+  const byDay = new Map<string, number>();
+  for (const r of rows)
+    if (r.status === "completed") {
+      const d = new Date(r.created_at).toLocaleDateString("en-CA", {
+        timeZone: "Asia/Jakarta",
+      });
+      byDay.set(d, (byDay.get(d) || 0) + r.total);
+    }
+  const daily: { day: string; revenue: number }[] = [];
+  for (
+    let d = new Date(range.from + "T00:00:00Z");
+    d <= new Date(range.to + "T00:00:00Z") && daily.length < 62;
+    d.setUTCDate(d.getUTCDate() + 1)
+  ) {
+    const iso = d.toISOString().slice(0, 10);
+    daily.push({ day: iso, revenue: byDay.get(iso) || 0 });
+  }
   const maxDay = Math.max(1, ...daily.map((d) => d.revenue));
   const margin = t.revenue ? Math.round((t.profit / t.revenue) * 100) : 0;
   const methods = flows.map((f) => {
     const m = f.payment_method;
-    const revenue = rows
-      .filter((r) => r.status === "completed")
-      .reduce(
-        (n, r) =>
-          n +
-          (r.payment_method === m ? r.total - r.deposit : 0) +
-          (r.deposit_method === m ? r.deposit : 0),
-        0,
-      );
+    const revenue = rows.filter((r) => r.status === "completed").reduce(
+      (n, r) => n + (r.payment_method === m ? r.total - r.deposit : 0) + (r.deposit_method === m ? r.deposit : 0), 0);
     return { m, revenue, f };
   });
-  const methodTotal = Math.max(
-    1,
-    methods.reduce((a, x) => a + x.revenue, 0),
-  );
-  const cashPct = Math.round(
-    ((methods.find((x) => x.m === "cash")?.revenue || 0) / methodTotal) * 100,
-  );
+  const methodTotal = Math.max(1, methods.reduce((a, x) => a + x.revenue, 0));
+  const cashPct = Math.round(((methods.find((x) => x.m === "cash")?.revenue || 0) / methodTotal) * 100);
   const cashiers = Object.entries(groupRows(rows, (r) => r.cashier_name))
-    .map(([k, v]) => ({
-      k,
-      count: s.totals(v!).count,
-      revenue: s.totals(v!).revenue,
-    }))
+    .map(([k, v]) => ({ k, count: s.totals(v!).count, revenue: s.totals(v!).revenue }))
     .sort((a, b) => b.revenue - a.revenue);
   const maxTop = Math.max(1, ...top.map((r) => r.units));
-
-  const best = (
-    <section className="card">
-      <div>
-        <h2>Produk terlaris</h2>
-        <small>Berdasarkan jumlah yang terjual</small>
-      </div>
-      {top.length ? (
-        top.slice(0, 6).map((r, i) => (
-          <div key={r.name} className="ranking">
-            <b>{i + 1}</b>
-            <div>
-              <div className="row justify-between">
-                <span title={r.name}>{r.name}</span>
-                <strong>{r.units}</strong>
-              </div>
-              <div>
-                <i style={{ width: (r.units / maxTop) * 100 + "%" }} />
-              </div>
-            </div>
-          </div>
-        ))
-      ) : (
-        <p className="muted">Belum ada produk terjual.</p>
-      )}
-    </section>
-  );
-  const stock = (
-    <section className="card">
-      <div>
-        <h2>
-          Stok menipis{" "}
-          {low.length > 0 && <span className="badge">{low.length}</span>}
-        </h2>
-        <small>Stok saat ini di batas minimum atau lebih rendah</small>
-      </div>
-      {low.length ? (
-        low.slice(0, 6).map((r, i) => (
-          <div key={i} className="row justify-between">
-            {r.name}
-            <b className="badge">{r.stock} tersisa</b>
-          </div>
-        ))
-      ) : (
-        <div className="stock-ok">
-          <Glyph name="package-check" size={28} />
-          Tidak ada peringatan stok.
-        </div>
-      )}
-      <button className="link" onClick={() => go("Stok")}>
-        Periksa stok <Glyph name="arrow-right" size={16} />
-      </button>
-    </section>
-  );
+  const recent = [...rows]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 5);
+  const statusLabel = (x: string) =>
+    x === "completed"
+      ? "Selesai"
+      : x === "cancelled"
+        ? "Dibatalkan"
+        : x === "refunded"
+          ? "Retur"
+          : x;
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }));
+    a.download = "penjualan-" + name + ".csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   return (
     <>
-      <dl className="card metrics">
-        {(
-          [
-            ["wallet", "Omzet", rp(t.revenue)],
-            ["receipt-text", "Transaksi selesai", t.count],
-            ["chart-no-axes-combined", "Laba kotor", rp(t.profit)],
-            ["calculator", "Rata-rata transaksi", rp(t.average)],
-          ] as const
-        ).map(([icon, title, v]) => (
-          <div key={title}>
-            <dt>
-              <Glyph name={icon} size={16} />
-              {title}
-            </dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {dashboard ? (
-        <div className="overview">
-          <section className="card">
-            <div>
-              <h2>Tren omzet</h2>
-              <small>
-                Penjualan per {hourly ? "jam" : "hari"} dalam rupiah
-              </small>
-            </div>
-            {daily.some((r) => r.revenue) ? (
-              <div className="trend">
-                <div>
-                  {[maxDay, Math.floor(maxDay / 2), 0].map((n, i) => (
-                    <span key={i}>{n.toLocaleString("id-ID")}</span>
-                  ))}
-                </div>
-                <div>
-                  {daily.map((r, i) => (
+      <section className="kpi-strip" aria-label="Ringkasan angka">
+        <div className="kpi kpi-main">
+          <small><Icon name="tas" /> Omzet</small>
+          <strong>{rp(t.revenue)}</strong>
+        </div>
+        <div className="kpi">
+          <small><Icon name="Riwayat" /> Transaksi selesai</small>
+          <strong>{t.count}</strong>
+        </div>
+        <div className="kpi">
+          <small><Icon name="Dashboard" /> Laba kotor</small>
+          <strong>{rp(t.profit)}</strong>
+          <span className="muted">Margin {margin}% · HPP {rp(t.cost)}</span>
+        </div>
+        <div className="kpi">
+          <small><Icon name="label" /> Rata-rata transaksi</small>
+          <strong>{rp(t.average)}</strong>
+        </div>
+      </section>
+      <div className="dash-grid">
+        <section className="card dash-card">
+          <h3>Tren omzet</h3>
+          <p className="muted dash-sub">Penjualan per hari dalam rupiah</p>
+          {daily.some((d) => d.revenue) ? (
+            <div className="trend">
+              <div className="trend-y" aria-hidden="true">
+                <span>{rp(maxDay).replace("Rp", "")}</span>
+                <span>{rp(Math.round(maxDay / 2)).replace("Rp", "")}</span>
+                <span>0</span>
+              </div>
+              <div className="trend-bars">
+                {daily.map((d) => (
+                  <div
+                    className="trend-col"
+                    key={d.day}
+                    title={`${fmtDay(d.day)} · ${rp(d.revenue)}`}
+                  >
                     <div
-                      key={r.day}
-                      tabIndex={0}
-                      role="img"
-                      aria-label={r.day + " " + rp(r.revenue)}
-                    >
-                      <i style={{ height: (100 * r.revenue) / maxDay + "%" }} />
-                      <span>
-                        {i % Math.ceil(daily.length / 5) === 0
-                          ? r.day.slice(0, 5)
-                          : ""}
-                      </span>
-                      <b>
-                        {r.day} · {rp(r.revenue)}
-                      </b>
-                    </div>
-                  ))}
-                </div>
+                      className="trend-bar"
+                      style={{
+                        height: `${d.revenue ? Math.max(3, (d.revenue / maxDay) * 100) : 0}%`,
+                      }}
+                    />
+                    <small>
+                      {daily.length <= 31 &&
+                      (+d.day.slice(8) === 1 || +d.day.slice(8) % 5 === 0)
+                        ? +d.day.slice(8)
+                        : ""}
+                    </small>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <p className="muted">Belum ada omzet pada periode ini.</p>
-            )}
-          </section>
-          {best}
-          <section className="card">
-            <div className="row justify-between">
-              <h2>Transaksi terbaru</h2>
-              <button className="link" onClick={() => go("Riwayat")}>
-                Lihat semua <Glyph name="arrow-right" size={16} />
-              </button>
             </div>
-            {rows.length
-              ? rows
-                  .slice(-5)
-                  .reverse()
-                  .map((r) => (
-                    <div className="recent" key={r.id}>
-                      <div>
-                        <b>{r.number}</b>
-                        <small>
-                          {date(r.created_at)} · {r.cashier_name}
-                        </small>
-                      </div>
-                      <div>
-                        <b>{rp(r.total)}</b>
-                        <small>
-                          {r.payment_method === "cash" ? "Tunai" : "QRIS"} ·{" "}
-                          {r.status === "completed"
-                            ? "Selesai"
-                            : r.status === "cancelled"
-                              ? "Dibatalkan"
-                              : "Dikembalikan"}
-                        </small>
-                      </div>
-                    </div>
-                  ))
-              : "Belum ada transaksi pada periode ini."}
-          </section>
-          {stock}
-        </div>
-      ) : (
-        <div className="report-columns">
-          <div className="stack">
-            <section className="card">
-              <h2>Perhitungan laba kotor</h2>
-              <div className="row justify-between">
-                Omzet <b>{rp(t.revenue)}</b>
-              </div>
-              <div className="row justify-between">
-                Harga pokok penjualan (HPP) <b>−{rp(t.cost)}</b>
-              </div>
-              <div className="row justify-between border-t pt-3">
-                <b>Laba kotor</b>
-                <b className="accent">{rp(t.profit)}</b>
-              </div>
-              <p className="notice">
-                Margin {margin}% · {t.count} transaksi selesai
-              </p>
-            </section>
-            <section className="card ledger">
-              <h2>Penjualan per kasir</h2>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Kasir</th>
-                      <th>Transaksi</th>
-                      <th>Omzet</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cashiers.map((c) => (
-                      <tr key={c.k}>
-                        <td>{c.k}</td>
-                        <td>{c.count}</td>
-                        <td>
-                          <strong>{rp(c.revenue)}</strong>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!cashiers.length && (
-                <p className="empty-state">Belum ada data.</p>
-              )}
-            </section>
-            {stock}
-          </div>
-          <div className="stack">
-            <section className="card">
-              <div>
-                <h2>Arus pembayaran</h2>
-                <small>
-                  Berdasarkan waktu penerimaan atau pengembalian dana.
-                </small>
-              </div>
-              {methods.map(({ m, f }) => (
-                <div key={m}>
-                  <h3>{m === "cash" ? "Tunai" : "QRIS"}</h3>
-                  <div className="row justify-between">
-                    Uang muka <b>{rp(f.deposits)}</b>
-                  </div>
-                  <div className="row justify-between">
-                    Retur DP <b>{rp(f.returns)}</b>
-                  </div>
-                  <div className="row justify-between">
-                    Retur penjualan <b>{rp(f.refunds)}</b>
-                  </div>
-                </div>
-              ))}
-            </section>
-            <section className="card">
-              <div>
-                <h2>Metode pembayaran</h2>
-                <small>Porsi omzet per metode.</small>
-              </div>
-              {t.revenue > 0 && (
-                <div className="method-strip">
-                  <i style={{ width: cashPct + "%" }} />
-                </div>
-              )}
-              {methods.map(({ m, revenue }) => (
-                <div className="row justify-between" key={m}>
-                  <span>
-                    <i className={"dot " + m} />{" "}
-                    {m === "cash" ? "Tunai" : "QRIS"}
+          ) : (
+            <p className="muted">Belum ada penjualan di periode ini.</p>
+          )}
+        </section>
+        <section className="card dash-card">
+          <h3>Produk terlaris</h3>
+          <p className="muted dash-sub">Berdasarkan jumlah yang terjual</p>
+          {top.length ? (
+            <ol className="rank-list">
+              {top.slice(0, 5).map((r, i) => (
+                <li key={r.name}>
+                  <span className="rank-no">{i + 1}</span>
+                  <span className="rank-body">
+                    <span className="rank-top">
+                      <span>{r.name}</span>
+                      <strong>{r.units}</strong>
+                    </span>
+                    <span className="rank-bar">
+                      <i style={{ width: `${(r.units / maxTop) * 100}%` }} />
+                    </span>
                   </span>
-                  <b>{rp(revenue)}</b>
-                </div>
+                </li>
               ))}
-            </section>
-            {best}
+            </ol>
+          ) : (
+            <p className="muted">Belum ada data.</p>
+          )}
+        </section>
+      </div>
+      <div className="dash-grid">
+        <section className="card dash-card">
+          <div className="dash-card-head">
+            <h3>Transaksi terbaru</h3>
+            <span className="row">
+              <button className="link-btn" onClick={download}>
+                Unduh CSV
+              </button>
+              {go && (
+                <button className="link-btn" onClick={() => go("Riwayat")}>
+                  Lihat semua →
+                </button>
+              )}
+            </span>
           </div>
-        </div>
-      )}
+          {recent.length ? (
+            <ul className="tx-list">
+              {recent.map((r) => (
+                <li key={r.id}>
+                  <span className="tx-icon">
+                    <Icon name="Riwayat" />
+                  </span>
+                  <span className="tx-body">
+                    <strong>{r.number}</strong>
+                    <small className="muted">
+                      {date(r.created_at)} · {r.cashier_name}
+                    </small>
+                  </span>
+                  <span className="tx-amount">
+                    <strong>{rp(r.total)}</strong>
+                    <small className="muted">
+                      {r.payment_method === "cash" ? "Tunai" : "QRIS"} ·{" "}
+                      {statusLabel(r.status)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Belum ada transaksi di periode ini.</p>
+          )}
+        </section>
+        <section className="card dash-card">
+          <h3>
+            Stok menipis{" "}
+            {low.length > 0 && <span className="badge warn">{low.length}</span>}
+          </h3>
+          <p className="muted dash-sub">
+            Stok saat ini di batas minimum atau lebih rendah
+          </p>
+          {low.length ? (
+            <ul className="stock-list">
+              {low.slice(0, 5).map((r, i) => (
+                <li key={i}>
+                  <span>{r.name}</span>
+                  <span className="badge warn">{r.stock} tersisa</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Stok aman.</p>
+          )}
+          {go && (
+            <button className="link-btn" onClick={() => go("Katalog")}>
+              Periksa stok →
+            </button>
+          )}
+        </section>
+      </div>
+      <div className="dash-grid dash-extra">
+        <section className="card dash-card">
+          <h3>Tunai vs QRIS</h3>
+          <div className="donut" style={{ background: `conic-gradient(var(--accent) 0 ${cashPct}%, var(--teal, #2dd4bf) ${cashPct}% 100%)` }}>
+            <div className="donut-hole"><strong>{cashPct}%</strong><small>tunai</small></div>
+          </div>
+          {methods.map(({ m, revenue, f }) => (
+            <p key={m}><span className={"dot " + m} /> {m === "cash" ? "Tunai" : "QRIS"} · {rp(revenue)}<br /><small className="muted">DP {rp(f.deposits)} · retur DP {rp(f.returns)} · retur penjualan {rp(f.refunds)}</small></p>
+          ))}
+        </section>
+        <section className="card dash-card">
+          <h3>Per kasir</h3>
+          {cashiers.length ? cashiers.map((c) => <p key={c.k}>{c.k} · {c.count} transaksi · <strong>{rp(c.revenue)}</strong></p>) : <p className="muted">Belum ada data.</p>}
+        </section>
+      </div>
     </>
   );
 }
@@ -457,18 +357,14 @@ export function Plan() {
   return (
     data && (
       <Form
-        title="Paket langganan"
-        submit="Simpan paket"
+        title="Tarif platform"
         onSave={async (f) => {
           await call(s.plan, { monthly_price: +f.price, trial_days: +f.days });
           location.reload();
         }}
       >
-        <p className="muted">
-          Perubahan masa uji coba berlaku untuk pendaftaran baru.
-        </p>
         <Field
-          label="Harga per bulan (Rp)"
+          label="Harga bulanan"
           name="price"
           type="number"
           defaultValue={data.monthly_price}
@@ -476,7 +372,7 @@ export function Plan() {
         <Field
           name="days"
           type="number"
-          label="Masa uji coba (hari)"
+          label="Hari uji coba"
           defaultValue={data.trial_days}
         />
       </Form>

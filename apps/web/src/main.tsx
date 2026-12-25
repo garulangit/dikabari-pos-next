@@ -1,7 +1,7 @@
 import { Mode } from "./lib/Appearance";
 import { Home, Legal } from "./routes/Home";
 import { Install } from "./lib/Install";
-import { Brand } from "./lib/Shell";
+import { Notifications } from "./lib/Notifications";
 import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
@@ -20,45 +20,58 @@ function App() {
       throw e;
     }),
   );
-  const [plan, setPlan] = useState<Awaited<ReturnType<typeof ping>>>();
   const [info, setInfo] = useState("Memeriksa koneksi…");
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [title, setTitle] = useState("");
   useEffect(() => {
     const check = () =>
       ping()
         .then((p) => {
-          setPlan(p);
+          setOnline(true);
           setInfo(
             `${rp(p.monthly_price)}/bulan · Uji coba ${p.trial_days} hari`,
           );
         })
         .catch(() => {
-          setPlan(undefined);
+          setOnline(false);
           setInfo("Server tidak terhubung");
         });
     check();
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
   }, []);
-  const internal =
-    !!user.data &&
-    !["/privasi", "/ketentuan", "/forgot-password", "/reset-password"].includes(
-      location.pathname,
-    ) &&
-    !location.pathname.startsWith("/cek/");
-  const landing = !internal && location.pathname === "/";
   return (
     <>
-      {!internal &&
-        location.pathname !== "/" &&
-        !location.pathname.startsWith("/cek/") && (
-          <header className="public-header">
-            <a href="/">
-              <Brand />
-            </a>
-            <Mode />
-          </header>
-        )}
-      <main className={internal ? "internal" : "public"}>
+      <header>
+        <strong className="row brand">
+          <img className="size-9 rounded-lg" src="/icons/192.png" alt="" />
+          DIKABARI <b>POS</b>
+        </strong>
+        {user.data && <h1 className="header-title">{title}</h1>}
+        <span className="row header-right">
+          {user.data && (
+            <>
+              <span className="conn" role="status">
+                <i className={online ? "on" : "off"} aria-hidden="true" />
+                <span className="conn-text">
+                  {online === null
+                    ? "Memeriksa…"
+                    : online
+                      ? "Terhubung"
+                      : "Terputus"}
+                </span>
+              </span>
+              <span className="avatar" aria-hidden="true">
+                {user.data.name.trim().charAt(0).toUpperCase() || "?"}
+              </span>
+              <strong className="header-name">{user.data.name}</strong>
+            </>
+          )}
+          <Notifications />
+          <Mode />
+        </span>
+      </header>
+      <main>
         {["/privasi", "/ketentuan"].includes(location.pathname) ? (
           <Legal />
         ) : ["/forgot-password", "/reset-password"].includes(
@@ -72,22 +85,20 @@ function App() {
         ) : user.data === undefined ? (
           "Memuat…"
         ) : user.data ? (
-          <Workspace u={user.data} connection={info} />
+          <Workspace u={user.data} onPage={setTitle} />
         ) : location.pathname === "/" ? (
-          <Home price={plan?.monthly_price} trial={plan?.trial_days} />
+          <Home plan={info} />
         ) : (
-          <Login plan={info} />
+          <Login />
         )}
       </main>
       <footer className="row justify-between">
-        {!landing && info}
+        {info}
         <Install />
-        {!landing && (
-          <div className="row">
-            <a href="/privasi">Privasi</a>
-            <a href="/ketentuan">Ketentuan</a>
-          </div>
-        )}
+        <div className="row">
+          <a href="/privasi">Privasi</a>
+          <a href="/ketentuan">Ketentuan</a>
+        </div>
       </footer>
     </>
   );
