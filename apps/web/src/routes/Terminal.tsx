@@ -538,36 +538,7 @@ function Register({
         ) : (
           <>
             <div className="queue-chip">Antrian berikutnya <b>{s.queueLabel(data.next_queue)}</b> · {active.order_type === "takeaway" ? "Bungkus" : "Dine In"}</div>
-            <div className="basket-scroll">
-            {!lines.length && <p className="muted">Pilih produk untuk memulai pesanan.</p>}
-            <div className="order-lines">
-              {lines.map(({ product, value, stale, l }, i) => {
-                const update = (quantity: number) =>
-                  change({ items: active.items.map((x, j) => (i === j ? { ...x, quantity } : x)).filter((x) => x.quantity > 0) });
-                return (
-                  <div key={i} className="order-line">
-                    <div className="order-line-main">
-                      <span>{product?.name || "Item tidak tersedia"} <b>×{l.quantity}</b></span>
-                      <strong>{rp((value?.price || 0) * l.quantity)}</strong>
-                    </div>
-                    {(value?.options.length || l.note) ? <small>{value?.options.join(", ")} {l.note}</small> : null}
-                    {stale && <p className="notice">Harga atau opsi berubah. Hapus dan pilih ulang.</p>}
-                    <div className="row order-line-actions">
-                      <button className="edit-line" aria-label="Kombinasi" title="Kombinasi" onClick={() => product && select(product)}>
-                        <Glyph name="pencil" size={14} />
-                      </button>
-                      <button aria-label="Kurangi jumlah" onClick={() => update(l.quantity - 1)}>−</button>
-                      <b>{l.quantity}</b>
-                      <button aria-label="Tambah jumlah" disabled={l.quantity === 999} onClick={() => update(l.quantity + 1)}>
-                        <Glyph name="plus" size={16} />
-                      </button>
-                      <button aria-label="Hapus item" onClick={() => update(0)}>×</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="basket-foot">
+            <div className="basket-controls">
               <div className="cart-actions">
                 <button className="hold-btn" aria-label="Hold pesanan ini" title="Hold pesanan ini" disabled={!lines.length || held.length >= 20} onClick={() => { write({ held: [...held, active], active: blank }); setTab("hold"); }}>
                   <Glyph name="history" size={16} />
@@ -577,7 +548,7 @@ function Register({
                   <button role="tab" aria-selected={active.order_type === "takeaway"} className={active.order_type === "takeaway" ? "active" : ""} onClick={() => change({ order_type: "takeaway" })}>Bungkus</button>
                 </div>
               </div>
-              <div className="row justify-between muted"><span>Subtotal</span><span>{rp(total + active.discount)}</span></div>
+              <div className="row justify-between muted basket-subtotal"><span>Subtotal</span><span>{rp(total + active.discount)}</span></div>
               {u.permissions.diskon && (
                 <Field type="number" label="Diskon rupiah" value={active.discount} onChange={(e) => change({ discount: +e.target.value })} />
               )}
@@ -589,6 +560,28 @@ function Register({
               </button>
               {notice && <p role="alert" className="notice">{notice}</p>}
             </div>
+            <div className="order-lines" aria-label="Item pesanan">
+              {!lines.length && <p className="muted">Pilih produk untuk memulai pesanan.</p>}
+              {lines.map(({ product, value, stale, l }, i) => {
+                const update = (quantity: number) =>
+                  change({ items: active.items.map((x, j) => (i === j ? { ...x, quantity } : x)).filter((x) => x.quantity > 0) });
+                const detail = [value?.options.join(", "), l.note, stale ? "Harga/opsi berubah" : ""].filter(Boolean).join(" · ");
+                return (
+                  <div key={i} className="order-line" title={detail || undefined}>
+                    <button className="edit-line" aria-label="Kombinasi" title="Kombinasi" onClick={() => product && select(product)}>
+                      <Glyph name="pencil" size={13} />
+                    </button>
+                    <span className="order-line-name">{product?.name || "Item tidak tersedia"}{detail ? <small>{detail}</small> : null}</span>
+                    <button aria-label="Kurangi jumlah" onClick={() => update(l.quantity - 1)}>−</button>
+                    <b className="order-line-qty">{l.quantity}</b>
+                    <button aria-label="Tambah jumlah" disabled={l.quantity === 999} onClick={() => update(l.quantity + 1)}>
+                      <Glyph name="plus" size={14} />
+                    </button>
+                    <strong className="order-line-price">{rp((value?.price || 0) * l.quantity)}</strong>
+                    <button className="order-line-x" aria-label="Hapus item" onClick={() => update(0)}>×</button>
+                  </div>
+                );
+              })}
             </div>
           </>
         )}
