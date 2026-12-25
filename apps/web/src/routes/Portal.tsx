@@ -3,7 +3,7 @@ import { Mode } from "../lib/Appearance";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { date, call, rp } from "../lib/api";
-import { Form, Field, useLoad } from "../lib/ui";
+import { Form, Field, useLoad, Loading, LoadError } from "../lib/ui";
 const [, , slug, path, token] = location.pathname.split("/");
 export function Portal() {
   return (
@@ -31,7 +31,7 @@ function TrackingHeader({ shop }: { shop?: string }) {
   );
 }
 function Offer() {
-  const { data, error } = useLoad(() => call(s.offer, { slug, token }));
+  const { data, error, refresh } = useLoad(() => call(s.offer, { slug, token }));
   const [result, set] = useState("");
   if (result)
     return (
@@ -50,7 +50,7 @@ function Offer() {
     return (
       <>
         <TrackingHeader />
-        <p className="card">{error || "Memuat penawaran…"}</p>
+        {error ? <LoadError error={error} retry={refresh} /> : <Loading label="Memuat penawaran…" />}
       </>
     );
   return (
