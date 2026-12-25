@@ -66,12 +66,12 @@ export async function movement(
 }
 export function catalog(app: API) {
   route(app, s.catalog, "shop", (sql, _, u) =>
-    products(sql, u.merchant_id, u.role === "owner"),
+    products(sql, u.merchant_id, u.role === "owner" || u.permissions.katalog || u.permissions.stok),
   );
   route(
     app,
     s.saveProduct,
-    "owner",
+    "perm:katalog",
     async (sql, { id, photo, stock, ...d }, u, c) => {
       const m = u.merchant_id;
       check(
@@ -124,7 +124,7 @@ export function catalog(app: API) {
       return saved;
     },
   );
-  route(app, s.archive, "owner", async (sql, d, u) => {
+  route(app, s.archive, "perm:katalog", async (sql, d, u) => {
     const m = u.merchant_id;
     check(
       !d.archive || !(await holds(sql, m)).has(d.id),
@@ -138,7 +138,7 @@ export function catalog(app: API) {
     await audit(sql, m, u.id, "product.archive", d);
     return { ok: true };
   });
-  route(app, s.move, "owner", async (sql, d, u) => {
+  route(app, s.move, "perm:stok", async (sql, d, u) => {
     const m = u.merchant_id;
     const [p] =
       await sql`select stock from products where merchant_id=${m} and id=${d.id} and track_stock and archived_at is null for update`;
@@ -155,7 +155,7 @@ export function catalog(app: API) {
   route(
     app,
     s.movements,
-    "owner",
+    "perm:stok|katalog",
     async (sql, d, u) =>
       sql`select * from stock_movements where merchant_id=${u.merchant_id} and product_id=${d.id} order by id desc limit 100`,
   );
