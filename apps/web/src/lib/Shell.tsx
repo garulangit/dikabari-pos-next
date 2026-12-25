@@ -297,6 +297,11 @@ export function Shell({
         </button>
         <Notifications />
         <Mode />
+        {page === "Kasir" && (
+          <button className="primary header-shift" onClick={() => navigate("Sif")}>
+            <Glyph name="clock-3" size={18} /> Shift
+          </button>
+        )}
       </header>
       <div className="content stack">{children}</div>
     </div>
