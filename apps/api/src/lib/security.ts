@@ -17,7 +17,7 @@ export function security(app: API) {
     const path = c.req.path;
     const account = path === "/api/login" || path === "/api/register";
     const publicRoute = path.startsWith("/api/public/");
-    const local = c.env.APP_ENV === "test" || c.env.APP_ENV === "local";
+    const local = c.env.APP_ENV === "test" || c.env.APP_ENV === "local" || !c.env.TURNSTILE_SECRET;
     const ip = c.req.header("CF-Connecting-IP") || "unknown";
     if (
       !local &&
