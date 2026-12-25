@@ -11,8 +11,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
-document.documentElement.dataset.layout =
-  localStorage.posLayout === "tabs" ? "tabs" : "side";
+document.documentElement.dataset.layout = "side";
 function App() {
   const user = useLoad(() =>
     call(me, {}).catch((e) => {

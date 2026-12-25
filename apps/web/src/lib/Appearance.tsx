@@ -36,7 +36,7 @@ export function Layout() {
     <section className="card themes">
       <h2>Tema tampilan</h2>
       <div className="choices">
-        {["side", "tabs"].map((key, i) => (
+        {["side"].map((key, i) => (
           <button
             key={key}
             aria-pressed={layout === key}
