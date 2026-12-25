@@ -3102,3 +3102,21 @@ footer a:hover{color:var(--accent)}
  [data-page="Kasir"] .terminal .jump{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;z-index:4;min-height:52px}
  [data-layout="side"] [data-page="Kasir"] .terminal .jump{left:calc(var(--rail) + 12px)}
 }
+
+/* Scroll Kasir HP: sentuh pan-y eksplisit, Pesanan tidak mepet bawah */
+@media screen{
+ [data-page="Kasir"] .content{padding:10px 12px 18px}
+ [data-page="Kasir"] .catalog-col{min-height:0;height:100%}
+ [data-page="Kasir"] .catalog-scroll{overflow-y:scroll;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;min-height:0}
+ [data-page="Kasir"] .catalog-scroll .shelf,[data-page="Kasir"] .catalog-scroll article,[data-page="Kasir"] .catalog-scroll article>button{touch-action:pan-y}
+ [data-page="Kasir"] .catalog-scroll img{pointer-events:none;-webkit-user-drag:none;user-select:none}
+ [data-page="Kasir"] .basket{align-self:start;height:calc(100% - 8px);max-height:calc(100% - 8px);margin-bottom:8px}
+ [data-page="Kasir"] .basket .order-lines,[data-page="Kasir"] .basket .held-list{overflow-y:scroll;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+ [data-page="Kasir"] .basket .order-line,[data-page="Kasir"] .basket .held-item{touch-action:pan-y}
+}
+@media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
+ [data-page="Kasir"] [data-cart="true"] .basket{inset:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));height:auto;max-height:none;border-radius:18px;margin:0}
+}
+@media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
+ [data-page="Kasir"] [data-cart="true"] .basket{align-self:stretch;justify-self:stretch}
+}
