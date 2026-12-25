@@ -230,39 +230,77 @@ function Stock({ p, done }: { p: Product; done: () => void }) {
   const { data, error } = useLoad(() => call(s.movements, { id: p.id }));
   return (
     <>
-      <Form
-        title={p.name + " · saldo " + p.stock}
-        onSave={async (f) => {
-          await call(s.move, {
-            id: p.id,
-            expected: p.stock,
-            type: f.type as "adjustment" | "restock",
-            quantity: +f.qty,
-            note: f.note,
-          });
-          done();
-        }}
-      >
-        <select aria-label="Jenis perubahan stok" name="type">
-          <option value="restock">Barang masuk</option>
-          <option value="adjustment">Koreksi ke saldo baru</option>
-        </select>
-        <Field label="Jumlah" type="number" name="qty" />
-        <Field label="Catatan" name="note" />
-      </Form>
-      <section className="card">
+      <div className="detail-grid">
+        <section className="card">
+          <h2>{p.name}</h2>
+          <small>
+            {p.category} · {p.sku}
+          </small>
+          <h1>{p.stock} unit</h1>
+          <p>Batas stok menipis {p.low_stock_threshold}</p>
+          <p>Dipesan {p.held}</p>
+        </section>
+        <Form
+          title="Catat perubahan stok"
+          submit="Simpan perubahan"
+          onSave={async (f) => {
+            await call(s.move, {
+              id: p.id,
+              expected: p.stock,
+              type: f.type as "adjustment" | "restock",
+              quantity: +f.qty,
+              note: f.note,
+            });
+            done();
+          }}
+        >
+          <select aria-label="Jenis perubahan stok" name="type">
+            <option value="restock">Barang masuk</option>
+            <option value="adjustment">Koreksi ke saldo baru</option>
+          </select>
+          <Field label="Jumlah" type="number" name="qty" />
+          <Field label="Catatan" name="note" />
+        </Form>
+      </div>
+      <section className="card ledger">
         <h2>Riwayat stok</h2>
         {error}
-        {data?.map((r, i) => (
-          <div key={i}>
-            {date(r.created_at)} · {r.note} · {r.quantity} → {r.balance}
-          </div>
-        ))}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Catatan</th>
+                <th>Perubahan</th>
+                <th>Saldo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data?.map((r, i) => (
+                <tr key={i}>
+                  <td>{date(r.created_at)}</td>
+                  <td>{r.note}</td>
+                  <td>{r.quantity}</td>
+                  <td>{r.balance}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!data?.length && !error && (
+          <p className="empty-state">Belum ada riwayat stok.</p>
+        )}
       </section>
     </>
   );
 }
-export function Catalog() {
+export function Catalog({
+  inventory,
+  go,
+}: {
+  inventory: boolean;
+  go: (page: string) => void;
+}) {
   const { data, error, refresh } = useLoad(() => call(s.catalog, {}));
   const [kind, setKind] = useState(""),
     [category, setCategory] = useState("");
@@ -277,10 +315,10 @@ export function Catalog() {
   };
   if (edit !== undefined || stock)
     return (
-      <div className="stack product-editor">
+      <div className={stock ? "stack" : "stack product-editor"}>
         <button className="link" onClick={done}>
           <Glyph name="arrow-left" />
-          Katalog
+          {inventory ? "Stok produk" : "Katalog"}
         </button>
         {!stock && <h1>{edit ? "Ubah item" : "Tambah produk atau jasa"}</h1>}
         {stock ? (
@@ -302,6 +340,95 @@ export function Catalog() {
         .toLowerCase()
         .includes(q.toLowerCase()),
   );
+  if (inventory) {
+    const tracked = products
+      ?.filter((p) => p.track_stock)
+      .sort((a, b) => a.stock - b.stock);
+    const low = data?.filter(
+      (p) =>
+        !p.archived_at && p.track_stock && p.stock <= p.low_stock_threshold,
+    ).length;
+    return (
+      <>
+        {!!low && (
+          <button className="notice warn" onClick={() => choose("low")}>
+            <Glyph name="triangle-alert" />
+            {low} produk menipis atau habis <Glyph name="chevron-right" />
+          </button>
+        )}
+        <section className="card ledger">
+          <div className="filters">
+            <div>
+              <h1>Stok produk</h1>
+              <small>Diurutkan dari stok terendah.</small>
+            </div>
+            <button onClick={() => go("Katalog")}>
+              <Glyph name="package" />
+              Kelola produk
+            </button>
+          </div>
+          <div className="filters">
+            <input
+              type="search"
+              value={q}
+              aria-label="Cari produk"
+              placeholder="Nama, SKU, kode batang"
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              aria-label="Kategori"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">Semua kategori</option>
+              {[...new Set(data?.map((p) => p.category))].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={filter === "low"}
+                onChange={(e) => choose(e.target.checked ? "low" : "")}
+              />
+              Stok menipis
+            </label>
+          </div>
+          {error}
+          <div className="inventory-list">
+            {tracked?.map((p) => (
+              <button key={p.id} onClick={() => view(p)}>
+                {p.image ? (
+                  <img
+                    alt=""
+                    loading="lazy"
+                    crossOrigin="use-credentials"
+                    src={base + "/api/file/products/" + p.id}
+                  />
+                ) : (
+                  <Glyph name="package" />
+                )}
+                <span>
+                  {p.name}
+                  <small>
+                    {p.category} {p.sku}
+                  </small>
+                </span>
+                <span>
+                  {p.stock} unit<small>Batas {p.low_stock_threshold}</small>
+                </span>
+                <b>Kelola stok</b>
+                <Glyph name="chevron-right" size={16} />
+              </button>
+            ))}
+          </div>
+          {tracked && !tracked.length && (
+            <p className="empty-state">Tidak ada produk yang cocok.</p>
+          )}
+        </section>
+      </>
+    );
+  }
   return (
     <>
       <div className="row justify-between">

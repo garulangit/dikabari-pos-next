@@ -1933,3 +1933,50 @@ main.internal {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.inventory-list button {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: var(--stroke);
+  border-radius: 0;
+  padding: 16px 20px;
+}
+.inventory-list button:hover {
+  background: var(--bg);
+}
+.inventory-list img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.inventory-list small {
+  display: block;
+  font-weight: 500;
+}
+.inventory-list span + span {
+  text-align: right;
+}
+.inventory-list b {
+  padding: 12px;
+  border: var(--stroke);
+  border-radius: 12px;
+}
+.inventory-list svg:last-child {
+  display: none;
+}
+@media (max-width: 639px) {
+  .inventory-list b {
+    display: none;
+  }
+  .inventory-list svg:last-child {
+    display: block;
+  }
+  .inventory-list button {
+    padding: 12px;
+    gap: 8px;
+  }
+}

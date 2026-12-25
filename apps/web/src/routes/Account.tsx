@@ -358,7 +358,9 @@ export function Workspace({
       {(page === "Dashboard" || page === "Laporan") && (
         <Reports dashboard={page === "Dashboard"} go={go} />
       )}
-      {(page === "Katalog" || page === "Stok") && <Catalog />}
+      {(page === "Katalog" || page === "Stok") && (
+        <Catalog key={page} inventory={page === "Stok"} go={go} />
+      )}
       {page === "Akun" && <Account u={u} />}
     </Shell>
   );
