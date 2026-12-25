@@ -1,3 +1,4 @@
+import { Reports, Plan, Renewal } from "./Reports";
 import { Terminal } from "./Terminal";
 import { Shifts, History, Settings } from "./Sales";
 import { Catalog } from "./Catalog";
@@ -85,6 +86,7 @@ export function Admin() {
   const { data, error, refresh } = useLoad(() => call(s.businesses, {}));
   return (
     <div className="stack">
+      <Plan />
       <h2>Daftar usaha</h2>
       {error}
       {data?.map((b) => (
@@ -95,6 +97,7 @@ export function Admin() {
           <p>
             {b.phone} · {b.approval} {b.until && date(b.until)}
           </p>
+          <Renewal b={b} refresh={refresh} />
           {b.approval === "pending" && (
             <div className="row">
               {(["trial", "reject"] as const).map((action) => (
@@ -200,7 +203,7 @@ export function Workspace({ u }: { u: s.User }) {
   const tabs = admin
     ? ["Platform", "Akun"]
     : u.enabled && u.role === "owner"
-      ? ["Kasir", "Sif", "Riwayat", "Katalog", "Akun"]
+      ? ["Kasir", "Sif", "Riwayat", "Katalog", "Laporan", "Akun"]
       : u.enabled
         ? ["Kasir", "Sif", "Riwayat", "Akun"]
         : ["Akun"];
@@ -238,6 +241,7 @@ export function Workspace({ u }: { u: s.User }) {
       {page === "Kasir" && <Terminal go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
       {page === "Riwayat" && <History u={u} />}
+      {page === "Laporan" && <Reports />}
       {page === "Katalog" && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </div>

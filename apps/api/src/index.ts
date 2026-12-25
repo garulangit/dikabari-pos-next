@@ -1,3 +1,4 @@
+import { reports } from "./routes/reports";
 import { sales } from "./routes/sales";
 import { files } from "./lib/files";
 import { catalog } from "./routes/catalog";
@@ -43,6 +44,7 @@ app.get("/api/health", async (c) =>
   ),
 );
 auth(app);
+reports(app);
 sales(app);
 files(app);
 catalog(app);

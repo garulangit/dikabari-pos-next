@@ -13,6 +13,7 @@ export function useLoad<T>(load: () => Promise<T>, key = "") {
     [error, fail] = useState("");
   useEffect(() => {
     let active = true;
+    if (key) set(undefined);
     fail("");
     load()
       .then((v) => {

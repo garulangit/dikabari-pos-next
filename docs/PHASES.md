@@ -9,7 +9,7 @@ Status: 🧪 diuji lokal, menunggu CI dan staging · ⬜ belum · 🔄 jalan · 
 - 🧪 Fase 3 — Katalog & stok: produk/varian/tambahan, foto R2, stok.
 - 🧪 Fase 4 — Kasir: terminal, draf, pembayaran idempoten tunai/QRIS,
   struk, sif/rekonsiliasi.
-- ⬜ Fase 5 — Laporan & langganan: laporan/CSV, langganan + trial,
+- 🧪 Fase 5 — Laporan & langganan: laporan/CSV, langganan + trial,
   panel superadmin.
 - ⬜ Fase 6 — Servis: tiket, foto privat, nota QR, tracking publik,
   persetujuan biaya, DP/pelunasan, garansi.

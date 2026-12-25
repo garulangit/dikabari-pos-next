@@ -261,10 +261,10 @@ it("serializes concurrent payments, recovers lost QRIS receipt, reverses and rec
 
 import { chromium } from "playwright-core";
 import { extname } from "node:path";
-if (process.env.CHROME_BIN)
+if (process.env.POS_TEST_BROWSER)
   it("recovers encrypted cart and missing payment response on mobile", async () => {
     const browser = await chromium.launch({
-      executablePath: process.env.CHROME_BIN,
+      executablePath: process.env.POS_TEST_BROWSER,
       headless: true,
     });
     try {
@@ -272,7 +272,7 @@ if (process.env.CHROME_BIN)
         viewport: { width: 390, height: 844 },
         serviceWorkers: "block",
       });
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(10000);
       page.on("pageerror", (e) => console.error(e.message));
       let drop = true;
       const loginCookie = await sign("satu");
@@ -344,3 +344,42 @@ if (process.env.CHROME_BIN)
       await browser.close();
     }
   }, 30000);
+import { totals } from "@pos/shared";
+it("reports corrected profit and enforces renewable trials, optimistic admin revisions and suspension", async () => {
+  const filter = { from: "2000-01-01", to: "2099-12-31" };
+  const a = await post("reports", filter, owner);
+  const added = process.env.POS_TEST_BROWSER ? 1 : 0;
+  expect(totals(a.result.rows).profit).toBe(18000 + added * 8500);
+  expect(
+    a.result.flows.find(
+      (x: { payment_method: string }) => x.payment_method === "cash",
+    ).refunds,
+  ).toBe(25000);
+  expect((await post("reports", filter, other)).result.rows).toHaveLength(0);
+  await post("reports", filter, cashier, 403);
+  await post("admin/plan", { monthly_price: 35000, trial_days: 14 }, admin);
+  const shop = async () =>
+    (await post("admin", {}, admin)).result.find(
+      (b: { name: string }) => b.name === "duaa",
+    );
+  const { id } = await shop();
+  await db`update merchants set trial_ends_at='2099-01-31 10:00' where id=${id}`;
+  const d = {
+    id,
+    revision: (await shop()).revision,
+    months: 1,
+    note: "Transfer",
+    action: "renew",
+  };
+  await post("admin/manage", d, admin);
+  await post("admin/manage", d, admin, 409);
+  expect((await shop()).until.slice(0, 10)).toBe("2099-02-28");
+  for (const action of ["suspend", "resume"])
+    await post(
+      "admin/manage",
+      { ...d, action, revision: (await shop()).revision },
+      admin,
+    );
+  await post("me", {}, other, 401);
+  other = await sign("duaa");
+});

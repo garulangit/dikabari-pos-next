@@ -385,3 +385,62 @@ export const settings = endpoint(
     .strict(),
   ok,
 );
+export const plan = endpoint(
+  "admin/plan",
+  z
+    .object({ monthly_price: id.max(1000000000), trial_days: money.max(365) })
+    .strict(),
+  ok,
+);
+export const manage = endpoint(
+  "admin/manage",
+  z
+    .object({
+      id,
+      revision: text(),
+      action: z.enum(["renew", "suspend", "resume"]),
+      months: id.max(12),
+      note: z.string().max(200),
+      amount: money.max(12000000000).optional(),
+    })
+    .strict(),
+  ok,
+);
+export const changes = endpoint(
+  "admin/history",
+  z.object({ id }).strict(),
+  logs.output,
+);
+export const report = endpoint(
+  "reports",
+  z
+    .object({ from: z.string().date(), to: z.string().date() })
+    .strict()
+    .refine((d) => d.from <= d.to),
+  z.object({
+    rows: z.array(sale.extend({ cost: money, refunded_at: stamp.nullable() })),
+    flows: z.array(
+      z.object({
+        payment_method: method,
+        deposits: money,
+        returns: money,
+        refunds: money,
+      }),
+    ),
+    top: z.array(z.object({ name: z.string(), units: money })),
+    low: z.array(z.object({ name: z.string(), stock: z.number() })),
+  }),
+);
+export type Report = z.output<typeof report.output>;
+export function totals(rows: Report["rows"]) {
+  const done = rows.filter((x) => x.status === "completed");
+  const revenue = done.reduce((a, x) => a + x.total, 0),
+    cost = done.reduce((a, x) => a + x.cost, 0);
+  return {
+    revenue,
+    cost,
+    profit: revenue - cost,
+    count: done.length,
+    average: done.length ? Math.round(revenue / done.length) : 0,
+  };
+}

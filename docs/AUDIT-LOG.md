@@ -32,3 +32,10 @@ Empat perintah lokal sukses, 4 API + 2 web. CHROME_BIN=/usr/bin/chromium npm tes
 
 Tes PostgreSQL mengirim tunai paralel dengan kunci sama dan mengulang QRIS, total 2 penjualan dari 4 permintaan, stok 14 → 10 → 12 setelah dua permintaan retur yang sama. Cek status toko kedua kosong. Payload berbeda ditolak, diskon berlebih dan stok kurang rollback, penutupan basi ditolak, selisih -100 dan saldo retur sif lain Rp15.000. 002_payment_requests.sql aditif sebelum pemrosesan dalam transaksi, rollback bersama transaksi gagal, hanya permintaan sukses persisten di server, permintaan belum pasti tetap lokal. Review SQL terparameter per merchant, tanpa secret atau penghapusan. CI fase 2/3 sukses 51721900655 dan 51722194227. Uji cetak fisik, QRIS penyedia, WhatsApp dan Hyperdrive tetap di staging.
 - playwright-core (14244 KiB)
+
+## 5 · Laporan dan langganan
+
+Perbaikan CI fase 4 run 51722875973. CHROME_BIN bawaan runner mengaktifkan tes sebelum dist/index.html dibuat (ENOENT pada anotasi). Ganti dengan POS_TEST_BROWSER eksplisit sesudah build, perbarui checkout dan setup-node ke v6, ulangi lokal juga dengan CHROME_BIN sudah terisi. Hindari Object.groupBy agar kompatibel dengan target browser. Tidak ada dependensi baru, penghapusan atau secret. Laporan berparameter dari sesi pemilik. Admin mengelola tarif global dan usaha terpilih dengan pengecekan xmin agar revisi lama ditolak.
+
+Tes API + PostgreSQL: omzet QRIS Rp25.000 dikurangi HPP Rp7.000 setelah retur tunai, arus retur Rp25.000, usaha lain kosong, kasir 403. Tarif 35.000/14, perpanjangan 31 Januari → 28 Februari, pengulangan lama 409, sesi lama tetap mati sesudah suspend/resume. Tes CSV melindungi formula. Ekspor dibuat di peramban dari baris periode, perlu uji memori untuk volume besar.
+Empat perintah hijau, 5 API + 3 web, lalu 6 API termasuk Chromium.
