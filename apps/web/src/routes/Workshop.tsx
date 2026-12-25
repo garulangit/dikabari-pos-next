@@ -928,7 +928,7 @@ function Payments({ t, u, refresh }: Detail) {
           {choice}
         </Form>
       )}
-      {t.deposit_id && u.role === "owner" && (
+      {t.deposit_id && u.permissions.refund && (
         <Form
           title="Kembalikan DP"
           onSave={async (f) => {

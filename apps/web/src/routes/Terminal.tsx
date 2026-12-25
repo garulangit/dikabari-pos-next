@@ -298,7 +298,6 @@ function Register({
         tender("");
         choose("cash");
         confirmQR(false);
-        setQrisRef("");
         paymentDialog.current?.close();
         refresh();
       }
@@ -612,12 +611,12 @@ function Register({
             </select>
           </details>
         </div>
-        <Field
+        {u.permissions.diskon && <Field
           type="number"
           label="Diskon rupiah"
           value={active.discount}
           onChange={(e) => change({ discount: +e.target.value })}
-        />
+        />}
         <h2 className="total">
           {active.order_type === "takeaway" ? "Bawa pulang" : "Makan di tempat"}{" "}
           <span>{rp(total)}</span>
