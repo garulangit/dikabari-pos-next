@@ -2905,3 +2905,10 @@ main:has(.landing) + footer {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.shelf article{position:relative}
+.unpick{position:absolute;top:6px;right:6px;z-index:3;width:34px;height:34px;border-radius:50%;background:var(--danger,#dc2626);color:#fff;font-size:1.15rem;line-height:1;display:grid;place-items:center;box-shadow:0 2px 8px rgb(0 0 0/.25)}
+@media (orientation:landscape) and (min-width:700px){
+ .terminal{grid-template-columns:minmax(0,1fr) minmax(320px,34%);align-items:start}
+ .basket{position:sticky;top:76px;max-height:calc(100dvh - 92px);overflow:auto}
+ .jump{display:none}
+}

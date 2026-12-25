@@ -256,6 +256,11 @@ function Register({
       variant: p.variants.length ? 0 : undefined,
       modifiers: [],
     });
+  const unpick = (p: s.Product) => {
+    const i = active.items.map((x, n) => [x, n] as const).filter(([x]) => x.product_id === p.id).pop()?.[1];
+    if (i === undefined) return;
+    void change({ items: active.items.flatMap((x, n) => n !== i ? [x] : x.quantity > 1 ? [{ ...x, quantity: x.quantity - 1 }] : []) });
+  };
   const lines = active.items.map((l) => {
     const product = data.products.find((x) => x.id === l.product_id);
     const value = product && s.price(product, l);
@@ -548,6 +553,9 @@ function Register({
                   <span className="muted">Stok {x.stock - x.held}</span>
                 )}
               </button>
+              {active.items.some((i) => i.product_id === x.id) && (
+                <button aria-label={"Kurangi " + x.name} className="unpick" onClick={() => unpick(x)}>×</button>
+              )}
               <button
                 aria-label={"Favorit " + x.name}
                 aria-pressed={fav.includes(x.id)}
