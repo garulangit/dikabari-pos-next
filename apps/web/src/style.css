@@ -3009,3 +3009,48 @@ footer a:hover{color:var(--accent)}
 .shelf.list article>button:first-child{padding-right:48px}
 .shelf.list .unpick{right:42px}
 @media screen and (max-width:480px){.shelf.list .product-price{font-size:.9rem}.shelf.list article>button:first-child{column-gap:8px;padding-left:6px}}
+/* Panel Pesanan model tab Pesanan/Hold + rekap ringkas */
+.basket{display:flex;flex-direction:column;overflow:hidden}
+.basket-tabs{display:flex;gap:6px;align-items:center;border-bottom:var(--stroke);padding-bottom:8px;flex:0 0 auto}
+.basket-tabs>button[role="tab"]{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:11px;font-weight:750}
+.basket-tabs .return-menu{flex:0 0 auto;min-width:40px;min-height:40px}
+@media (orientation:landscape) and (min-width:700px){.basket-tabs .return-menu{display:none}}
+.queue-chip{flex:0 0 auto;background:var(--mint);color:var(--accent);border-radius:10px;padding:7px 10px;font-size:.85rem;font-weight:650}
+.basket .order-lines{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.order-line{border-bottom:var(--stroke);padding:8px 2px;display:grid;gap:3px}
+.order-line-main{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.order-line-main span{min-width:0;overflow-wrap:anywhere}
+.order-line small{color:var(--muted)}
+.order-line-actions{justify-content:flex-end;align-items:center}
+.order-line-actions button{min-width:36px;min-height:36px}
+.order-line-actions .edit-line{margin-right:auto;border:0;background:none;color:var(--accent);padding-inline:0;font-size:12px;min-height:36px}
+.basket-foot{flex:0 0 auto;display:grid;gap:7px;border-top:1px dashed var(--line);padding-top:9px}
+.basket-foot .cart-actions{border-top:0;padding-top:0;display:flex;gap:8px}
+.basket-foot .cart-actions>*{flex:1;min-height:40px}
+.basket-foot .total{margin:0;padding-top:6px}
+.basket-foot .checkout{min-height:52px}
+.held-list{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;gap:8px;align-content:start}
+.held-item{border:var(--stroke);border-radius:12px;padding:10px;display:grid;gap:8px}
+.held-item small{display:block;color:var(--muted);margin:2px 0}
+.held-item .row button{min-height:40px}
+.held-item .row .primary{flex:1}
+@media (max-width:1023px) and (orientation:portrait){[data-cart="true"] .basket{overflow:hidden}}
+.basket-tabs>button[role="tab"]{white-space:nowrap;word-break:normal;overflow-wrap:normal;font-size:.92rem;padding:0 6px;min-width:0}
+.basket-tabs .badge{min-width:24px;text-align:center}
+.basket .refresh{min-height:30px;font-size:.8rem;padding:2px}
+.order-line{padding:6px 2px}
+.order-line-actions button{min-width:32px;min-height:32px}
+.basket-foot{gap:5px}
+.basket-foot label{gap:2px}
+.basket-foot input{min-height:38px}
+.basket .refresh{display:none}
+.queue-chip{padding:4px 10px;font-size:.8rem}
+.basket-foot .cart-actions>*{min-height:36px}
+.basket-foot label{display:flex;align-items:center;gap:8px}
+.basket-foot label input{flex:1;min-height:36px}
+.basket-foot .checkout{min-height:48px}
+.order-line{padding:5px 2px;gap:2px}
+.order-line-actions button{min-width:30px;min-height:30px;padding:0 6px}
+.order-line-actions .edit-line{min-height:30px}
+.basket .order-lines .order-line-actions button{min-width:30px;min-height:30px;height:30px}
+.basket .order-line{padding:4px 2px}
