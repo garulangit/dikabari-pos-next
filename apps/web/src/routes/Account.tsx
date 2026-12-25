@@ -1,6 +1,7 @@
 import { Glyph } from "../lib/Glyph";
 import { Shell } from "../lib/Shell";
 import { Layout } from "../lib/Appearance";
+import { Install } from "../lib/Install";
 import { Challenge } from "../lib/Challenge";
 import { Configure, Workshop } from "./Workshop";
 import { Reports, Plan, Renewal } from "./Reports";
@@ -422,7 +423,7 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
           </button>
         ))}
       </nav>
-      {tab === "Tampilan" && <Layout />}
+      {tab === "Tampilan" && (<div className="stack"><Layout /><section className="card"><h2>Aplikasi</h2><p className="muted">Pasang DIKABARI POS di layar utama perangkat ini.</p><Install /></section></div>)}
       {active && tab === "Usaha" && <Settings u={u} />}
       {active && tab === "Kasir" && (
         <div className="staff-grid">
