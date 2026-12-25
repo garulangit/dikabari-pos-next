@@ -6,12 +6,23 @@ import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
 import { me } from "@pos/shared";
-import { useLoad } from "./lib/ui";
+import { useLoad, Loading } from "./lib/ui";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
 document.documentElement.dataset.layout = "side";
+document.addEventListener("invalid", (e) => {
+  const el = e.target as HTMLInputElement;
+  el.setCustomValidity(
+    el.validity.valueMissing ? "Wajib diisi." :
+    el.validity.patternMismatch ? "Formatnya belum sesuai. Periksa kembali." :
+    el.validity.tooShort ? "Terlalu pendek, tambahkan karakter." :
+    el.validity.rangeUnderflow ? "Nilainya terlalu kecil." :
+    el.validity.typeMismatch ? "Formatnya belum benar." : "Periksa kembali isian ini.",
+  );
+}, true);
+document.addEventListener("input", (e) => (e.target as HTMLInputElement).setCustomValidity?.(""), true);
 function App() {
   const user = useLoad(() =>
     call(me, {}).catch((e) => {
@@ -69,7 +80,7 @@ function App() {
         ) : user.error ? (
           <button onClick={user.refresh}>Coba lagi · {user.error}</button>
         ) : user.data === undefined ? (
-          "Memuat…"
+          <Loading label="Memuat aplikasi…" />
         ) : user.data ? (
           <Workspace u={user.data} connection={info} />
         ) : location.pathname === "/" ? (
