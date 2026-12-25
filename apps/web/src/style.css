@@ -2952,3 +2952,5 @@ html[data-dragging="true"] .brand b,
 html[data-dragging="true"] .shop,
 html[data-dragging="true"] .brand-row button{display:flex!important}
 html[data-dragging="true"] .sidebar nav button{justify-content:flex-start!important;padding:0 .8rem!important;overflow:hidden;white-space:nowrap}
+.shelf .unpick{top:6px!important;bottom:auto!important;right:6px;width:20px!important;height:20px!important;min-width:20px;min-height:20px!important;font-size:.7rem}
+.shelf article.in-cart .star{right:32px}
