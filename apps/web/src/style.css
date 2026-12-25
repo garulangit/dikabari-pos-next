@@ -3172,3 +3172,22 @@ footer a:hover{color:var(--accent)}
 [data-page="Kasir"] .order-line-price{font-size:.8rem}
 [data-page="Kasir"] .basket-controls .total{font-size:.92rem}
 [data-page="Kasir"] .basket-controls .checkout{font-size:.9rem}
+
+/* Kasir sederhana: dua kolom, masing-masing scroll sendiri, tanpa scroll bersarang */
+@media screen{
+ [data-page="Kasir"] .terminal{height:100%;min-height:0}
+ [data-page="Kasir"] .catalog-col{display:block;height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding:2px 4px 12px 2px}
+ [data-page="Kasir"] .catalog-bar{position:sticky;top:0;z-index:3;background:var(--bg,#f7f9f7);padding:2px 0 8px}
+ [data-page="Kasir"] .catalog-scroll{display:block;height:auto;min-height:0;overflow:visible;padding:0}
+ [data-page="Kasir"] .catalog-scroll .shelf,[data-page="Kasir"] .catalog-scroll article,[data-page="Kasir"] .catalog-scroll article>button{touch-action:pan-y}
+ [data-page="Kasir"] .catalog-scroll img{pointer-events:none;-webkit-user-drag:none;user-select:none}
+ [data-page="Kasir"] .basket{display:block;height:100%;max-height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;padding:10px}
+ [data-page="Kasir"] .basket>*{margin-bottom:6px}
+ [data-page="Kasir"] .basket .order-lines,[data-page="Kasir"] .basket .held-list{display:block;height:auto;min-height:0;max-height:none;overflow:visible;padding-right:0}
+ [data-page="Kasir"] .basket .order-line,[data-page="Kasir"] .basket .held-item,[data-page="Kasir"] .basket button,[data-page="Kasir"] .basket label{touch-action:pan-y}
+}
+@media screen and (max-width:699px),screen and (orientation:portrait) and (max-width:1023px){
+ [data-page="Kasir"] .catalog-col{padding-bottom:78px}
+ [data-page="Kasir"] .basket{display:none}
+ [data-page="Kasir"] [data-cart="true"] .basket{display:block;position:fixed;inset:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));z-index:35;height:auto;max-height:none;margin:0;border-radius:18px}
+}
