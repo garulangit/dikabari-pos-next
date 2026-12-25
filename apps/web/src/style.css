@@ -2947,3 +2947,8 @@ main:has(.landing) + footer {
 .shelf .unpick{z-index:1}
 .sidebar{transition:width .28s cubic-bezier(.32,.72,0,1)}
 html[data-dragging="true"] .sidebar{width:var(--sidebar-w)!important;transition:none}
+html[data-dragging="true"] .sidebar nav button span,
+html[data-dragging="true"] .brand b,
+html[data-dragging="true"] .shop,
+html[data-dragging="true"] .brand-row button{display:flex!important}
+html[data-dragging="true"] .sidebar nav button{justify-content:flex-start!important;padding:0 .8rem!important;overflow:hidden;white-space:nowrap}
