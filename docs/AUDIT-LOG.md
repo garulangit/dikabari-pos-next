@@ -25,3 +25,10 @@ Semua pemeriksaan lokal hijau (2 API + 1 web) setelah memperbaiki tipe hasil JSO
 
 3 API + 1 web, empat perintah hijau. Foto PNG melalui binding R2 simulasi dan HTTP, 404 untuk toko kedua, modal disembunyikan dari kasir, stok 10 → 14, koreksi versi lama ditolak. Scope merchant diperiksa sebelum membaca objek dan pada mutasi. Tidak ada secret atau penghapusan. image-size memeriksa format dan dimensi tanpa decoder native. Risiko objek yatim jika transaksi gagal sesudah unggah. Jalur lama perlu dipetakan oleh lead saat menyalin aset. Edit item dengan reservasi dibatasi lebih ketat sampai penawaran selesai.
 - image-size (568 KiB)
+
+## 4 · Kasir
+
+Empat perintah lokal sukses, 4 API + 2 web. CHROME_BIN=/usr/bin/chromium npm test -w apps/api menjalankan 5 termasuk Chromium 390 px terhadap build web dan HTTP Hono. Varian, tahan pesanan, reload, lanjut, tunai pas, potong respons setelah commit, reload dan cek status memperoleh struk Rp12.000. Port IndexedDB dari draft-store.js lama, masa 7/30 hari, kontrol revisi dan AES-GCM, kunci dari DRAFT_SECRET per akun/versi/sif. playwright-core untuk Chromium lokal dan Actions.
+
+Tes PostgreSQL mengirim tunai paralel dengan kunci sama dan mengulang QRIS, total 2 penjualan dari 4 permintaan, stok 14 → 10 → 12 setelah dua permintaan retur yang sama. Cek status toko kedua kosong. Payload berbeda ditolak, diskon berlebih dan stok kurang rollback, penutupan basi ditolak, selisih -100 dan saldo retur sif lain Rp15.000. 002_payment_requests.sql aditif sebelum pemrosesan dalam transaksi, rollback bersama transaksi gagal, hanya permintaan sukses persisten di server, permintaan belum pasti tetap lokal. Review SQL terparameter per merchant, tanpa secret atau penghapusan. CI fase 2/3 sukses 51721900655 dan 51722194227. Uji cetak fisik, QRIS penyedia, WhatsApp dan Hyperdrive tetap di staging.
+- playwright-core (14244 KiB)

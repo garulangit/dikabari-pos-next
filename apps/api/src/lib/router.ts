@@ -46,7 +46,7 @@ export async function authorize(c: C, sql: Tx, access: Access) {
   const m = session.merchant_id;
   if (m) await sql`select id from merchants where id=${m} for update`;
   const [user] =
-    await sql`select u.id,u.role,u.name,u.session_version,u.merchant_id,m.name business,m.repairs_enabled,m.phone,m.address,m.paper_width,m.receipt_footer,m.qris_image,m.cashier_discount,
+    await sql`select u.id,u.role,u.name,u.session_version,u.merchant_id,m.name business,m.logo,m.prevent_negative,m.repairs_enabled,m.phone,m.address,m.paper_width,m.receipt_footer,m.qris_image,m.cashier_discount,
  coalesce(m.subscription_ends_at,m.trial_ends_at) until,
  coalesce(m.approval='approved' and m.suspended_at is null and coalesce(m.subscription_ends_at,m.trial_ends_at)>now(),false) enabled
  from users u join pos_sessions s on s.user_id=u.id and s.session_version=u.session_version

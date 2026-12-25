@@ -1,0 +1,556 @@
+import { useState, useEffect, useRef } from "react";
+import * as s from "@pos/shared";
+import { base, call, Failure, rp } from "../lib/api";
+import { Field, Form, useLoad } from "../lib/ui";
+import { openDraftStore } from "../lib/drafts";
+import { Receipt, QR } from "./Sales";
+type Cart = {
+  items: s.Line[];
+  discount: number;
+  order_type: s.Payment["order_type"];
+};
+type Draft = { active: Cart; held: Cart[]; pending?: s.Payment };
+const blank: Cart = { items: [], discount: 0, order_type: "takeaway" };
+function Options({
+  p,
+  add,
+  cancel,
+}: {
+  p: s.Product;
+  add: (l: s.Line) => void;
+  cancel: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-30 overflow-auto p-5">
+      <Form
+        title={p.name + " · " + rp(p.price)}
+        submit="Tambah ke pesanan"
+        onSave={async (f, data) => {
+          add({
+            product_id: p.id,
+            catalog_key: p.catalog_key,
+            quantity: +f.qty,
+            variant: f.variant ? +f.variant : undefined,
+            service_price: f.price ? +f.price : undefined,
+            note: f.note,
+            modifiers: p.modifiers.flatMap((_, group) =>
+              data
+                .getAll("g" + group)
+                .filter((v) => v !== "")
+                .map((v) => ({ group, option: Number(v) })),
+            ),
+          });
+        }}
+      >
+        <button type="button" onClick={cancel}>
+          Kembali
+        </button>
+        {p.variants.length > 0 && (
+          <label>
+            Varian
+            <select name="variant" required>
+              <option value="">Pilih varian</option>
+              {p.variants.map((v, i) => (
+                <option value={i} key={i}>
+                  {v.name} +{rp(v.price)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {p.modifiers.map((g, i) => (
+          <fieldset key={i}>
+            <legend>{g.name}</legend>
+            {!g.multiple && (
+              <label className="row">
+                <input type="radio" name={"g" + i} defaultChecked value="" />
+                Tanpa tambahan
+              </label>
+            )}
+            {g.options.map((o, j) => (
+              <label key={j} className="row">
+                <input
+                  name={"g" + i}
+                  type={g.multiple ? "checkbox" : "radio"}
+                  value={j}
+                />
+                {o.name} +{rp(o.price)}
+              </label>
+            ))}
+          </fieldset>
+        ))}
+        {p.flexible_price && (
+          <Field
+            type="number"
+            label="Harga jasa"
+            name="price"
+            min={1}
+            defaultValue={p.price}
+          />
+        )}
+        <Field
+          label="Jumlah"
+          name="qty"
+          type="number"
+          defaultValue={1}
+          min={1}
+          max={999}
+        />
+        <Field label="Catatan" name="note" required={false} maxLength={150} />
+      </Form>
+    </div>
+  );
+}
+export function Terminal({ u, go }: { u: s.User; go: (s: string) => void }) {
+  const { data, error, refresh } = useLoad(() => call(s.terminal, {}));
+  if (!data)
+    return (
+      <section className="card">
+        {error || "Memuat kasir…"}
+        <button onClick={() => go("Sif")}>Lihat sif</button>
+      </section>
+    );
+  return <Register key={data.scope} u={u} data={data} refresh={refresh} />;
+}
+function Register({
+  u,
+  data,
+  refresh,
+}: {
+  u: s.User;
+  data: s.z.output<typeof s.terminal.output>;
+  refresh: () => void;
+}) {
+  const store = useRef<Awaited<
+    ReturnType<typeof openDraftStore<Draft>>
+  > | null>(null);
+  const [draft, set] = useState<Draft>(),
+    [failed, block] = useState(false),
+    [notice, say] = useState(""),
+    [busy, lock] = useState(false);
+  const [r, show] = useState<s.Receipt>(),
+    [p, select] = useState<s.Product>(),
+    [q, search] = useState(""),
+    [category, filter] = useState(""),
+    [mode, view] = useState("Foto"),
+    [limit, more] = useState(48);
+  const favKey = "fav:" + u.merchant_id + ":" + u.id;
+  const [fav, star] = useState<number[]>(() =>
+    JSON.parse(localStorage.getItem(favKey) || "[]"),
+  );
+  const [method, choose] = useState<"cash" | "qris">("cash"),
+    [cash, tender] = useState(""),
+    [verified, confirmQR] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let active = true;
+    openDraftStore<Draft>(data.scope)
+      .then((db) => {
+        if (!active) return db.close();
+        store.current = db;
+        set(db.saved || { active: blank, held: [] });
+      })
+      .catch(() => block(true));
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "F2") {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    addEventListener("keydown", key);
+    return () => {
+      active = false;
+      store.current?.close();
+      removeEventListener("keydown", key);
+    };
+  }, [data.scope]);
+  if (failed)
+    return (
+      <p role="alert">
+        Draf terkunci atau penyimpanan gagal. Tutup tab kasir lain, periksa
+        koneksi aman dan muat ulang sebelum membayar.
+      </p>
+    );
+  if (!draft) return <p>Memeriksa draf…</p>;
+  const { active, held, pending } = draft;
+  const write = async (next: Draft) => {
+    set(next);
+    confirmQR(false);
+    try {
+      await store.current!.write(next);
+      return true;
+    } catch {
+      block(true);
+      return false;
+    }
+  };
+  const change = (patch: Partial<Cart>) =>
+    write({ held, active: { ...active, ...patch } });
+  const add = (l: s.Line) => {
+    select(undefined);
+    void change({ items: [...active.items, l] });
+  };
+  const pick = (p: s.Product) => {
+    if (p.variants.length || p.modifiers.length || p.flexible_price) select(p);
+    else
+      add({
+        product_id: p.id,
+        catalog_key: p.catalog_key,
+        quantity: 1,
+        modifiers: [],
+      });
+  };
+  const lines = active.items.map((l) => {
+    const product = data.products.find((x) => x.id === l.product_id);
+    const value = product && s.price(product, l);
+    return {
+      l,
+      product,
+      value,
+      stale: !value || product?.catalog_key !== l.catalog_key,
+    };
+  });
+  const total =
+    lines.reduce((n, x) => n + (x.value?.price || 0) * x.l.quantity, 0) -
+    active.discount;
+  async function process(payment: s.Payment, lookup = false) {
+    if (busy) return;
+    lock(true);
+    say("");
+    try {
+      if (!lookup && !(await write({ active, held, pending: payment }))) return;
+      const result = lookup
+        ? await call(s.status, { key: payment.idempotency_key })
+        : await call(s.pay, payment);
+      if (!result) {
+        say("Belum ditemukan. Coba lagi dengan kunci yang sama.");
+        return;
+      }
+      if (await write({ active: blank, held })) {
+        show(result);
+        tender("");
+        refresh();
+      }
+    } catch (e) {
+      if (!lookup && e instanceof Failure && e.status === 422) {
+        await write({ active, held });
+        say(e.message);
+      } else
+        say(
+          "Pembayaran belum pasti. Periksa status sebelum menerima uang lagi.",
+        );
+    } finally {
+      lock(false);
+    }
+  }
+  if (r) return <Receipt r={r} u={u} done={() => show(undefined)} />;
+  if (pending)
+    return (
+      <section className="card">
+        <h2>Periksa pembayaran {pending.payment_method}</h2>
+        {notice}
+        <small>{pending.idempotency_key}</small>
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() => process(pending, true)}
+        >
+          Cek status pembayaran
+        </button>
+        <button disabled={busy} onClick={() => process(pending)}>
+          Kirim ulang permintaan yang sama
+        </button>
+        <p>Periksa riwayat sebelum melanjutkan.</p>
+      </section>
+    );
+  const filtered = data.products.filter(
+    (x) =>
+      [x.name, x.sku, x.barcode]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()) &&
+      (!category ||
+        (category === "*"
+          ? fav.includes(x.id)
+          : category === "+"
+            ? data.frequent.includes(x.id)
+            : x.category === category)),
+  );
+  return (
+    <div className="terminal">
+      <div className="stack">
+        <div className="row">
+          <input
+            className="grow"
+            ref={input}
+            placeholder="Cari nama, SKU atau pindai · F2"
+            value={q}
+            onChange={(e) => {
+              search(e.target.value);
+              more(48);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const match = filtered.find(
+                  (x) => x.sku === q.toUpperCase() || x.barcode === q,
+                );
+                if (match) {
+                  pick(match);
+                  search("");
+                }
+              }
+            }}
+          />
+          <select aria-label="Tampilan" onChange={(e) => view(e.target.value)}>
+            <option>Foto</option>
+            <option>Ringkas</option>
+            <option>Daftar</option>
+          </select>
+          <button
+            onClick={() =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : document.documentElement.requestFullscreen?.()
+            }
+          >
+            ⛶ Layar penuh
+          </button>
+        </div>
+        <div className="row">
+          {["", "*", "+", ...new Set(data.products.map((x) => x.category))].map(
+            (x) => (
+              <button
+                className={category === x ? "primary" : ""}
+                onClick={() => {
+                  filter(x);
+                  more(48);
+                }}
+                key={x}
+              >
+                {x === "*"
+                  ? "★ Favorit"
+                  : x === "+"
+                    ? "Sering dijual"
+                    : x || "Semua"}
+              </button>
+            ),
+          )}
+        </div>
+        <div className={"shelf " + (mode === "Daftar" ? "list" : "")}>
+          {filtered.slice(0, limit).map((x) => (
+            <article key={x.id}>
+              <button onClick={() => pick(x)}>
+                {mode === "Foto" ? (
+                  x.image ? (
+                    <img
+                      loading="lazy"
+                      alt=""
+                      crossOrigin="use-credentials"
+                      src={base + "/api/file/products/" + x.id}
+                    />
+                  ) : (
+                    <div className="photo-placeholder">
+                      {x.name.slice(0, 2)}
+                    </div>
+                  )
+                ) : (
+                  <div className="h-12" />
+                )}
+                <span>{x.name}</span>
+                <span className="accent">{rp(x.price)}</span>
+                {x.track_stock && (
+                  <span className="muted">Stok {x.stock - x.held}</span>
+                )}
+              </button>
+              <button
+                aria-label="Favorit"
+                className="star"
+                onClick={() => {
+                  const a = fav.includes(x.id)
+                    ? fav.filter((id) => id !== x.id)
+                    : [...fav, x.id];
+                  star(a);
+                  localStorage.setItem(favKey, JSON.stringify(a));
+                }}
+              >
+                {fav.includes(x.id) ? "★" : "☆"}
+              </button>
+            </article>
+          ))}
+        </div>
+        {!filtered.length && <p>Tidak ada item.</p>}
+        {limit < filtered.length && (
+          <button onClick={() => more(limit + 48)}>Tampilkan lagi</button>
+        )}
+        <a
+          href="#pesanan"
+          className="btn primary sticky bottom-3 min-[801px]:hidden"
+        >
+          Pesanan · {rp(total)}
+        </a>
+      </div>
+      {p && <Options p={p} add={add} cancel={() => select(undefined)} />}
+      <aside className="basket card" id="pesanan">
+        <div className="row justify-between">
+          <h2>Pesanan</h2>
+          <button
+            disabled={!lines.length || held.length >= 20}
+            onClick={() => write({ held: [...held, active], active: blank })}
+          >
+            Tahan
+          </button>
+        </div>
+        {held.length > 0 && (
+          <details>
+            <summary>Tertahan ({held.length}/20)</summary>
+            {held.map((cart, i) => (
+              <button
+                key={i}
+                onClick={() =>
+                  write({
+                    held: [
+                      ...held.filter((_, j) => i !== j),
+                      ...(lines.length ? [active] : []),
+                    ],
+                    active: cart,
+                  })
+                }
+              >
+                Lanjut {i + 1} · {cart.items.length} baris
+              </button>
+            ))}
+          </details>
+        )}
+        {!lines.length && <p className="muted">Pilih item dari katalog.</p>}
+        {lines.map(({ product, value, stale, l }, i) => {
+          const update = (quantity: number) =>
+            change({
+              items: active.items
+                .map((x, j) => (i === j ? { ...x, quantity } : x))
+                .filter((x) => x.quantity > 0),
+            });
+          return (
+            <div key={i} className="stack">
+              <strong>
+                {product?.name || "Item tidak tersedia"} ·{" "}
+                {rp((value?.price || 0) * l.quantity)}
+              </strong>
+              <small>
+                {value?.options.join(", ")} {l.note}
+              </small>
+              {stale && (
+                <p className="notice">
+                  Harga atau opsi berubah. Hapus dan pilih ulang.
+                </p>
+              )}
+              <div className="row">
+                <button onClick={() => update(l.quantity - 1)}>−</button>
+                {l.quantity}
+                <button
+                  disabled={l.quantity === 999}
+                  onClick={() => update(l.quantity + 1)}
+                >
+                  +
+                </button>
+                <button onClick={() => product && select(product)}>
+                  + Opsi
+                </button>
+                <button onClick={() => update(0)}>×</button>
+              </div>
+            </div>
+          );
+        })}
+        <details>
+          <summary>Lainnya · Diskon {rp(active.discount)}</summary>
+          <Field
+            type="number"
+            label="Diskon rupiah"
+            value={active.discount}
+            onChange={(e) => change({ discount: +e.target.value })}
+          />
+          <select
+            value={active.order_type}
+            onChange={(e) =>
+              change({ order_type: e.target.value as Cart["order_type"] })
+            }
+          >
+            <option value="takeaway">Bungkus</option>
+            <option value="dine_in">Di tempat</option>
+          </select>
+        </details>
+        <h2>Total {rp(total)}</h2>
+        <div className="row">
+          {(["cash", "qris"] as const).map((x) => (
+            <button
+              className={x === method ? "primary" : ""}
+              key={x}
+              onClick={() => {
+                choose(x);
+                confirmQR(false);
+              }}
+            >
+              {x === "cash" ? "Tunai" : "QRIS"}
+            </button>
+          ))}
+        </div>
+        {method === "cash" ? (
+          <>
+            <Field
+              type="number"
+              label="Uang diterima"
+              value={cash}
+              onChange={(e) => tender(e.target.value)}
+            />
+            <div className="row">
+              {[total, 20000, 50000, 100000]
+                .filter((x, i) => !i || x > total)
+                .map((x, i) => (
+                  <button key={i} onClick={() => tender(String(x))}>
+                    {i ? rp(x) : "Pas"}
+                  </button>
+                ))}
+            </div>
+            <p>Kembali {rp(Math.max(0, +cash - total))}</p>
+          </>
+        ) : (
+          <>
+            <QR u={u} />
+            <Field
+              type="checkbox"
+              label="Dana sudah masuk di aplikasi QRIS toko"
+              checked={verified}
+              onChange={(e) => confirmQR(e.target.checked)}
+            />
+          </>
+        )}
+        {notice && (
+          <p role="alert" className="notice">
+            {notice}
+          </p>
+        )}
+        <button
+          className="primary"
+          disabled={
+            busy ||
+            total < 1 ||
+            lines.some((x) => x.stale) ||
+            (method === "cash" ? +cash < total : !verified)
+          }
+          onClick={() =>
+            process({
+              ...active,
+              payment_method: method,
+              paid: method === "cash" ? +cash : 0,
+              qris_confirmed: verified,
+              shift_id: data.shift,
+              idempotency_key: crypto.randomUUID(),
+            })
+          }
+        >
+          Bayar {rp(total)}
+        </button>
+        <button onClick={refresh}>Perbarui katalog</button>
+      </aside>
+    </div>
+  );
+}

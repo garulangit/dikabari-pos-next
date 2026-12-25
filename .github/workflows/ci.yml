@@ -17,3 +17,4 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+      - run: CHROME_BIN=$(which google-chrome) npm test -w apps/api

@@ -17,6 +17,7 @@ const cluster = new Postgres({
 const env = {
   WEB_ORIGIN: "http://localhost:5173",
   APP_ENV: "test",
+  DRAFT_SECRET: crypto.randomUUID(),
   DB: {
     connectionString: `postgres://postgres:${password}@127.0.0.1:${port}/postgres`,
   },
@@ -28,6 +29,12 @@ beforeAll(async () => {
   await db.unsafe(readFileSync("test/fixture.sql", "utf8"));
   await db.unsafe(
     readFileSync("../../packages/db/migrations/001_sessions.sql", "utf8"),
+  );
+  await db.unsafe(
+    readFileSync(
+      "../../packages/db/migrations/002_payment_requests.sql",
+      "utf8",
+    ),
   );
 }, 30000);
 afterAll(async () => {
@@ -170,3 +177,170 @@ it("stores private pictures, validates stock revisions and hides costs", async (
   expect((await post("products", {}, cashier)).result[0].cost).toBeUndefined();
   expect((await post("products", {}, other)).result).toEqual([]);
 });
+it("serializes concurrent payments, recovers lost QRIS receipt, reverses and reconciles", async () => {
+  const { id: shift_id } = (await post("shifts/open", { cash: 5000 }, cashier))
+    .result;
+  const [p] = (await post("terminal", {}, cashier)).result.products;
+  const l = {
+    product_id: p.id,
+    catalog_key: p.catalog_key,
+    quantity: 2,
+    variant: 0,
+    modifiers: [{ group: 0, option: 0 }],
+  };
+  const cash = {
+    shift_id,
+    idempotency_key: crypto.randomUUID(),
+    payment_method: "cash",
+    order_type: "takeaway",
+    paid: 30000,
+    discount: 1000,
+    qris_confirmed: false,
+    items: [l],
+  };
+  await post("pay", { ...cash, discount: 3000 }, cashier, 422);
+  const [a, b] = await Promise.all([
+    post("pay", cash, cashier),
+    post("pay", cash, cashier),
+  ]);
+  expect(a.result.id).toBe(b.result.id);
+  expect(a.result.change).toBe(5000);
+  await post("pay", { ...cash, paid: 50000 }, cashier, 409);
+  await post("receipt", { id: a.result.id }, other, 404);
+  const qr = {
+    ...cash,
+    payment_method: "qris",
+    idempotency_key: crypto.randomUUID(),
+    paid: 0,
+  };
+  await post("pay", qr, cashier, 422);
+  const confirmed = { ...qr, qris_confirmed: true };
+  await post("pay", confirmed, cashier);
+  const saved = (await post("pay/status", { key: qr.idempotency_key }, cashier))
+    .result;
+  expect(saved.id).toBe((await post("pay", confirmed, cashier)).result.id);
+  expect(
+    (await post("pay/status", { key: qr.idempotency_key }, other)).result,
+  ).toBeNull();
+  expect((await db`select count(*) n from sales`)[0].n).toBe(2);
+  expect((await db`select count(*) n from pos_payment_requests`)[0].n).toBe(2);
+  expect((await post("products", {}, owner)).result[0].stock).toBe(10);
+  const excessive = {
+    ...cash,
+    idempotency_key: crypto.randomUUID(),
+    paid: 999999,
+    items: [l, { ...l, quantity: 10 }],
+  };
+  await post("pay", excessive, cashier, 422);
+  expect((await post("shifts", {}, cashier)).result[0].expected).toBe(30000);
+  await post(
+    "shifts/close",
+    { id: shift_id, expected: 5000, actual: 30000 },
+    cashier,
+    422,
+  );
+  await post(
+    "shifts/close",
+    { id: shift_id, expected: 30000, actual: 29900 },
+    cashier,
+  );
+  const shift = (await post("shifts/open", { cash: 40000 }, owner)).result;
+  const reversal = {
+    id: a.result.id,
+    shift_id: shift.id,
+    returned: true,
+    status: "refunded",
+    reason: "Retur",
+  };
+  await post("reverse", reversal, owner);
+  await post("reverse", reversal, owner);
+  expect((await post("products", {}, owner)).result[0].stock).toBe(12);
+  expect((await post("shifts", {}, owner)).result[0].expected).toBe(15000);
+  expect((await post("shifts", {}, cashier)).result[0].discrepancy).toBe(-100);
+});
+
+import { chromium } from "playwright-core";
+import { extname } from "node:path";
+if (process.env.CHROME_BIN)
+  it("recovers encrypted cart and missing payment response on mobile", async () => {
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROME_BIN,
+      headless: true,
+    });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: "block",
+      });
+      page.setDefaultTimeout(5000);
+      page.on("pageerror", (e) => console.error(e.message));
+      let drop = true;
+      const loginCookie = await sign("satu");
+      await page.route("**/*", async (route) => {
+        const req = route.request(),
+          path = new URL(req.url()).pathname;
+        if (path.startsWith("/api/")) {
+          const response = await app.request(
+            path,
+            {
+              method: req.method(),
+              headers: {
+                cookie: loginCookie,
+                origin: env.WEB_ORIGIN,
+                "content-type": "application/json",
+              },
+              body: req.postData(),
+            },
+            env,
+          );
+          if (path === "/api/pay" && drop) {
+            drop = false;
+            return route.abort();
+          }
+          return route.fulfill({
+            status: response.status,
+            contentType: response.headers.get("content-type")!,
+            body: Buffer.from(await response.arrayBuffer()),
+          });
+        }
+        if (path !== "/" && !/^\/assets\/[\w.-]+$/.test(path))
+          return route.abort();
+        return route.fulfill({
+          contentType:
+            extname(path) === ".js"
+              ? "text/javascript"
+              : extname(path) === ".css"
+                ? "text/css"
+                : "text/html",
+          body: readFileSync(
+            "../web/dist" + (path === "/" ? "/index.html" : path),
+          ),
+        });
+      });
+      await page.goto(env.WEB_ORIGIN);
+      const click = (name: string) =>
+        page.getByRole("button", { name, exact: true }).click();
+      await page.getByText("Kopi", { exact: true }).click();
+      await page.getByLabel("Varian").selectOption("0");
+      await click("Tambah ke pesanan");
+      await click("Tahan");
+      await page.waitForTimeout(150);
+      await page.reload();
+      await page.getByText(/Tertahan/).click();
+      await page.getByText(/Lanjut 1/).click();
+      await click("Pas");
+      await click("Bayar Rp12.000");
+      await page.getByText(/belum pasti/).waitFor();
+      await page.reload();
+      await click("Cek status pembayaran");
+      await page.locator(".paper").waitFor();
+      expect(await page.locator(".paper").innerText()).toContain(
+        "TOTAL Rp12.000",
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(390);
+    } finally {
+      await browser.close();
+    }
+  }, 30000);

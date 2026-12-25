@@ -1,5 +1,6 @@
 import postgres from "postgres";
 export type Env = {
+  DRAFT_SECRET: string;
   DB: Hyperdrive;
   FILES: R2Bucket;
   APP_ENV: string;

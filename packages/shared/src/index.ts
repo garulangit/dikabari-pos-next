@@ -46,6 +46,8 @@ export const login = endpoint(
   ok,
 );
 const profile = z.object({
+  prevent_negative: z.boolean().nullable(),
+  logo: z.string().nullable(),
   id,
   name: z.string(),
   role: Role,
@@ -212,3 +214,174 @@ export const file = z.object({
   kind: z.enum(["products", "qris", "repairs", "logo"]),
   id: z.coerce.number().int().positive(),
 });
+export const key = z.string().uuid().toLowerCase();
+export const method = z.enum(["cash", "qris"]);
+export const line = z
+  .object({
+    product_id: id,
+    catalog_key: z.string().length(64),
+    quantity: id.max(999),
+    variant: money.max(11).optional(),
+    service_price: id.max(999999999).optional(),
+    modifiers: z
+      .array(z.object({ group: money.max(7), option: money.max(11) }).strict())
+      .max(96),
+    note: z.string().max(150).optional(),
+  })
+  .strict();
+export type Line = z.output<typeof line>;
+export const tender = z.object({
+  shift_id: id,
+  idempotency_key: key,
+  payment_method: method,
+  paid: money,
+  qris_confirmed: z.boolean(),
+});
+export const payment = tender
+  .extend({
+    order_type: z.enum(["dine_in", "takeaway"]),
+    discount: money,
+    items: z.array(line).min(1).max(100),
+  })
+  .strict();
+export type Payment = z.output<typeof payment>;
+export function price(p: Product, l: Line) {
+  const options: string[] = [];
+  let total = l.service_price ?? p.price;
+  if (
+    l.service_price !== undefined &&
+    !(p.kind === "service" && p.flexible_price)
+  )
+    return null;
+  if (p.variants.length || l.variant !== undefined) {
+    const v = p.variants[l.variant ?? -1];
+    if (!v) return null;
+    total += v.price;
+    options.push(v.name);
+  }
+  const seen = new Set();
+  for (const { group, option } of l.modifiers) {
+    const g = p.modifiers[group],
+      o = g?.options[option],
+      k = g?.multiple ? group + ":" + option : group;
+    if (!o || seen.has(k)) return null;
+    seen.add(k);
+    total += o.price;
+    options.push(g.name + " · " + o.name);
+  }
+  return { price: total, options };
+}
+export const sale = z.object({
+  id,
+  number: z.string(),
+  cashier_name: z.string(),
+  payment_method: method,
+  order_type: z.string(),
+  subtotal: money,
+  discount: money,
+  total: money,
+  deposit: money,
+  deposit_method: method.nullable(),
+  paid: money,
+  change: money,
+  status: z.string(),
+  created_at: stamp,
+  refund_reason: z.string().nullable(),
+  repair_reference: z.string().nullable(),
+});
+export const receipt = sale.extend({
+  items: z.array(
+    z.object({
+      name: z.string(),
+      quantity: id,
+      price: money,
+      options: z.array(z.string()).nullable(),
+      note: z.string().nullable(),
+    }),
+  ),
+});
+export type Receipt = z.output<typeof receipt>;
+export const pay = endpoint("pay", payment, receipt);
+export const status = endpoint(
+  "pay/status",
+  z.object({ key }).strict(),
+  receipt.nullable(),
+);
+export const history = endpoint(
+  "sales",
+  z
+    .object({
+      q: z.string().max(40),
+      day: z.string().date().optional(),
+      method: method.optional(),
+      before: id.optional(),
+    })
+    .strict(),
+  z.array(sale),
+);
+export const readSale = endpoint("receipt", z.object({ id }).strict(), receipt);
+export const reverse = endpoint(
+  "reverse",
+  z
+    .object({
+      id,
+      shift_id: id,
+      status: z.enum(["refunded", "cancelled"]),
+      reason: text(200),
+      returned: z.literal(true),
+    })
+    .strict(),
+  ok,
+);
+export const shift = z.object({
+  id,
+  user_id: id,
+  name: z.string(),
+  opened_at: stamp,
+  closed_at: stamp.nullable(),
+  opening_cash: money,
+  expected: z.number(),
+  actual_cash: money.nullable(),
+  discrepancy: z.number().nullable(),
+  received: money,
+  returned: money,
+});
+export const shifts = endpoint("shifts", empty, z.array(shift));
+export const open = endpoint(
+  "shifts/open",
+  z.object({ cash: money }).strict(),
+  z.object({ id }),
+);
+export const close = endpoint(
+  "shifts/close",
+  z.object({ id, actual: money, expected: z.number().safe().int() }).strict(),
+  ok,
+);
+export const terminal = endpoint(
+  "terminal",
+  empty,
+  z.object({
+    shift: id,
+    scope: z.string(),
+    products: z.array(product),
+    frequent: z.array(id),
+  }),
+);
+export const settings = endpoint(
+  "settings",
+  z
+    .object({
+      name: text(),
+      phone: z.string().max(30),
+      address: z.string().max(500),
+      receipt_footer: z.string().max(500),
+      paper_width: z.union([z.literal(58), z.literal(80)]),
+      cashier_discount: money.max(100),
+      prevent_negative: z.boolean(),
+      logo: photo,
+      qris: photo,
+      current: secret.optional(),
+    })
+    .strict(),
+  ok,
+);

@@ -1,3 +1,5 @@
+import { Terminal } from "./Terminal";
+import { Shifts, History, Settings } from "./Sales";
 import { Catalog } from "./Catalog";
 import { useState } from "react";
 import * as s from "@pos/shared";
@@ -181,18 +183,27 @@ export function Account({ u }: { u: s.User }) {
           label="Kata sandi baru · minimal 10 karakter dengan huruf dan angka"
         />
       </Form>
-      {u.enabled && u.role === "owner" && <Staff />}
+      {u.enabled && u.role === "owner" && (
+        <>
+          <Settings u={u} />
+          <Staff />
+        </>
+      )}
     </div>
   );
 }
 export function Workspace({ u }: { u: s.User }) {
   const admin = u.role === "superadmin";
-  const [page, go] = useState(admin ? "Platform" : "Akun");
+  const [page, go] = useState(
+    admin ? "Platform" : u.enabled ? "Kasir" : "Akun",
+  );
   const tabs = admin
     ? ["Platform", "Akun"]
     : u.enabled && u.role === "owner"
-      ? ["Katalog", "Akun"]
-      : ["Akun"];
+      ? ["Kasir", "Sif", "Riwayat", "Katalog", "Akun"]
+      : u.enabled
+        ? ["Kasir", "Sif", "Riwayat", "Akun"]
+        : ["Akun"];
   return (
     <div className="stack">
       <nav>
@@ -224,6 +235,9 @@ export function Workspace({ u }: { u: s.User }) {
         </small>
       )}
       {page === "Platform" && <Admin />}
+      {page === "Kasir" && <Terminal go={go} u={u} />}
+      {page === "Sif" && <Shifts go={go} u={u} />}
+      {page === "Riwayat" && <History u={u} />}
       {page === "Katalog" && <Catalog />}
       {page === "Akun" && <Account u={u} />}
     </div>

@@ -1,0 +1,347 @@
+import { useState } from "react";
+import * as s from "@pos/shared";
+import { base, call, encode, rp, date } from "../lib/api";
+import { Field, Form, Action, useLoad } from "../lib/ui";
+export function Settings({ u }: { u: s.User }) {
+  return (
+    <Form
+      title="Usaha & struk"
+      onSave={async (f, form) => {
+        await call(s.settings, {
+          name: f.name,
+          address: f.address,
+          receipt_footer: f.footer,
+          phone: f.phone,
+          paper_width: f.width === "58" ? 58 : 80,
+          cashier_discount: +f.discount,
+          prevent_negative: !!f.prevent,
+          current: f.current || undefined,
+          logo: f.removeLogo ? null : await encode(form, "logo"),
+          qris: f.remove ? null : await encode(form),
+        });
+        location.reload();
+      }}
+    >
+      <Field label="Nama usaha" name="name" defaultValue={u.business || ""} />
+      <Field
+        label="Alamat"
+        name="address"
+        required={false}
+        defaultValue={u.address || ""}
+      />
+      <Field
+        label="Telepon"
+        name="phone"
+        required={false}
+        defaultValue={u.phone || ""}
+      />
+      <Field label="Logo" name="logo" type="file" required={false} />
+      {u.logo && <Field type="checkbox" label="Lepas logo" name="removeLogo" />}
+      <Field
+        label="Pesan struk"
+        name="footer"
+        required={false}
+        defaultValue={u.receipt_footer || ""}
+      />
+      <label>
+        Lebar kertas
+        <select name="width" defaultValue={u.paper_width || 58}>
+          <option>58</option>
+          <option>80</option>
+        </select>
+      </label>
+      <Field
+        label="Diskon maksimum kasir (%)"
+        type="number"
+        max={100}
+        name="discount"
+        defaultValue={u.cashier_discount || 0}
+      />
+      <Field
+        label="Cegah stok negatif"
+        name="prevent"
+        type="checkbox"
+        defaultChecked={!!u.prevent_negative}
+      />
+      <Field
+        label="QRIS privat · PNG/JPG 192–2048 px, maks. 2 MB"
+        type="file"
+        name="photo"
+        required={false}
+      />
+      {u.qris_image && (
+        <>
+          <QR u={u} />
+          <Field label="Lepas QRIS" type="checkbox" name="remove" />
+        </>
+      )}
+      <Field
+        label="Kata sandi untuk mengubah QRIS"
+        type="password"
+        name="current"
+        required={false}
+      />
+    </Form>
+  );
+}
+export function QR({ u }: { u: s.User }) {
+  return u.qris_image ? (
+    <img
+      className="mx-auto max-w-64 w-full"
+      crossOrigin="use-credentials"
+      src={base + "/api/file/qris/" + u.merchant_id}
+      alt="QRIS toko"
+    />
+  ) : (
+    <p>Gunakan QRIS fisik toko.</p>
+  );
+}
+export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
+  const { data, error, refresh } = useLoad(() => call(s.shifts, {}));
+  return (
+    <>
+      <h1>Sif & rekonsiliasi</h1>
+      {error}
+      {data && !data.some((h) => h.user_id === u.id && !h.closed_at) && (
+        <Form
+          title="Buka sif saya"
+          submit="Buka sif"
+          onSave={async (f) => {
+            await call(s.open, { cash: +f.cash });
+            go("Kasir");
+          }}
+        >
+          <Field
+            name="cash"
+            type="number"
+            label="Modal laci"
+            defaultValue={0}
+          />
+        </Form>
+      )}
+      <div className="tiles">
+        {data?.map((h) => (
+          <article className="card" key={h.id}>
+            <h3>
+              {h.name} · {h.closed_at ? "Ditutup" : "Aktif"}
+            </h3>
+            <small>
+              {date(h.opened_at)} {h.closed_at && "– " + date(h.closed_at)}
+            </small>
+            <p>
+              Awal {rp(h.opening_cash)} · Masuk {rp(h.received)} · Keluar{" "}
+              {rp(h.returned)}
+            </p>
+            <strong>Harapan {rp(h.expected)}</strong>
+            {h.closed_at ? (
+              <p>
+                Aktual {rp(h.actual_cash!)} · Selisih {rp(h.discrepancy!)}
+              </p>
+            ) : (
+              <Form
+                submit="Tutup sif"
+                onSave={async (f) => {
+                  if (
+                    !confirm(
+                      "Selisih " +
+                        rp(+f.actual - h.expected) +
+                        ". Semua draf dan pembayaran sudah dicocokkan?",
+                    )
+                  )
+                    return "Sif tetap terbuka.";
+                  await call(s.close, {
+                    id: h.id,
+                    actual: +f.actual,
+                    expected: h.expected,
+                  });
+                  refresh();
+                }}
+              >
+                <Field label="Uang fisik" type="number" name="actual" />
+              </Form>
+            )}
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
+export function Receipt({
+  r,
+  u,
+  done,
+}: {
+  r: s.Receipt;
+  u: s.User;
+  done: () => void;
+}) {
+  const [width, set] = useState(u.paper_width || 58);
+  const lines = [
+    u.business,
+    u.address,
+    u.phone,
+    r.number,
+    date(r.created_at),
+    r.cashier_name,
+    r.order_type === "takeaway" ? "Bungkus" : "Di tempat",
+    r.repair_reference,
+    r.status === "completed"
+      ? "LUNAS"
+      : r.status === "cancelled"
+        ? "DIBATALKAN"
+        : "DIKEMBALIKAN",
+    r.refund_reason,
+    "------------------------",
+    ...r.items.flatMap((i) => [
+      i.name,
+      i.options?.join(", "),
+      i.note,
+      `${i.quantity} × ${rp(i.price)} = ${rp(i.quantity * i.price)}`,
+    ]),
+    "------------------------",
+    "Subtotal " + rp(r.subtotal),
+    "Diskon " + rp(r.discount),
+    "TOTAL " + rp(r.total),
+    r.deposit ? "DP " + r.deposit_method + " " + rp(r.deposit) : "",
+    r.payment_method.toUpperCase() + " " + rp(r.paid),
+    "Kembali " + rp(r.change),
+    u.receipt_footer,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return (
+    <div className="stack mx-auto">
+      <article className="paper" style={{ width: width + "mm" }}>
+        {u.logo && (
+          <img
+            className="size-14 object-contain"
+            alt=""
+            crossOrigin="use-credentials"
+            src={base + "/api/file/logo/" + u.merchant_id}
+          />
+        )}
+        {lines}
+      </article>
+      <div className="row">
+        <select value={width} onChange={(e) => set(+e.target.value)}>
+          <option value={58}>58 mm</option>
+          <option value={80}>80 mm</option>
+        </select>
+        <button onClick={() => print()}>Cetak</button>
+        <a
+          className="btn"
+          href={"https://wa.me/?text=" + encodeURIComponent(lines)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          WhatsApp
+        </a>
+        <button className="primary" onClick={done}>
+          Selesai
+        </button>
+      </div>
+    </div>
+  );
+}
+export function History({ u }: { u: s.User }) {
+  const [filter, set] = useState<s.z.input<typeof s.history.input>>({ q: "" }),
+    [r, show] = useState<s.Receipt>();
+  const { data, error, refresh } = useLoad(
+    () => call(s.history, filter),
+    JSON.stringify(filter),
+  );
+  const shifts = useLoad(() => call(s.shifts, {}));
+  const h = shifts.data?.find((h) => !h.closed_at && h.user_id === u.id);
+  if (r)
+    return (
+      <>
+        <Receipt r={r} u={u} done={() => show(undefined)} />
+        {u.role === "owner" && h && r.status === "completed" && (
+          <Form
+            title="Koreksi penuh"
+            submit="Catat koreksi"
+            onSave={async (f) => {
+              await call(s.reverse, {
+                id: r.id,
+                shift_id: h.id,
+                status: f.type === "refunded" ? "refunded" : "cancelled",
+                reason: f.reason,
+                returned: true,
+              });
+              show(undefined);
+              refresh();
+            }}
+          >
+            <select name="type">
+              <option value="refunded">Pengembalian</option>
+              <option value="cancelled">Pembatalan</option>
+            </select>
+            <Field name="reason" label="Alasan" />
+            <Field
+              label="Dana sudah dikembalikan penuh"
+              type="checkbox"
+              required
+            />
+          </Form>
+        )}
+      </>
+    );
+  return (
+    <>
+      <h1>Riwayat transaksi</h1>
+      <div className="row">
+        <input
+          placeholder="Nomor struk"
+          onChange={(e) =>
+            set({ ...filter, q: e.target.value, before: undefined })
+          }
+        />
+        <input
+          type="date"
+          onChange={(e) =>
+            set({
+              ...filter,
+              day: e.target.value || undefined,
+              before: undefined,
+            })
+          }
+        />
+        <select
+          onChange={(e) =>
+            set({
+              ...filter,
+              method: (e.target.value || undefined) as typeof filter.method,
+              before: undefined,
+            })
+          }
+        >
+          <option value="">Semua metode</option>
+          <option value="cash">Tunai</option>
+          <option value="qris">QRIS</option>
+        </select>
+      </div>
+      {error}
+      {data?.map((a) => (
+        <article key={a.id} className="row justify-between">
+          <span>
+            {date(a.created_at)} · {a.number} · {a.cashier_name} ·{" "}
+            {a.payment_method} / {a.status}
+          </span>
+          <Action run={async () => show(await call(s.readSale, { id: a.id }))}>
+            {rp(a.total)} · Struk
+          </Action>
+        </article>
+      ))}
+      {data?.length === 100 && (
+        <button onClick={() => set({ ...filter, before: data.at(-1)?.id })}>
+          Lebih lama
+        </button>
+      )}
+      {filter.before && (
+        <button onClick={() => set({ ...filter, before: undefined })}>
+          Terbaru
+        </button>
+      )}
+    </>
+  );
+}
