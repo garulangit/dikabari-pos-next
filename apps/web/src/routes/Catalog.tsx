@@ -2,7 +2,7 @@ import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
 import { base, call, encode, rp, date } from "../lib/api";
-import { Form, Field, Action, useLoad } from "../lib/ui";
+import { Form, Field, Action, useLoad, Loading, LoadError } from "../lib/ui";
 type Product = s.Product;
 type Choices = Product["variants"];
 function ChoicesEditor({
@@ -161,7 +161,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
         <Field
           type="checkbox"
           name="track"
-          defaultChecked={p?.track_stock}
+          defaultChecked={p?.track_stock ?? true}
           label="Lacak stok"
         />
         <Field
@@ -227,7 +227,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
   );
 }
 function Stock({ p, done }: { p: Product; done: () => void }) {
-  const { data, error } = useLoad(() => call(s.movements, { id: p.id }));
+  const { data, error, refresh } = useLoad(() => call(s.movements, { id: p.id }));
   return (
     <>
       <div className="detail-grid">
@@ -264,7 +264,7 @@ function Stock({ p, done }: { p: Product; done: () => void }) {
       </div>
       <section className="card ledger">
         <h2>Riwayat stok</h2>
-        {error}
+        {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat riwayat stok…" />}
         <div className="table-scroll">
           <table>
             <thead>
@@ -287,7 +287,7 @@ function Stock({ p, done }: { p: Product; done: () => void }) {
             </tbody>
           </table>
         </div>
-        {!data?.length && !error && (
+        {data && !data.length && !error && (
           <p className="empty-state">Belum ada riwayat stok.</p>
         )}
       </section>
@@ -318,7 +318,7 @@ export function Catalog({
       <div className={stock ? "stack" : "stack product-editor"}>
         <button className="link" onClick={done}>
           <Glyph name="arrow-left" />
-          {inventory ? "Stok produk" : "Katalog"}
+          {inventory ? "Stok produk" : "Produk"}
         </button>
         {!stock && <h1>{edit ? "Ubah item" : "Tambah produk atau jasa"}</h1>}
         {stock ? (
@@ -394,7 +394,7 @@ export function Catalog({
               Stok menipis
             </label>
           </div>
-          {error}
+          {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat stok…" />}
           <div className="inventory-list">
             {tracked?.map((p) => (
               <button key={p.id} onClick={() => view(p)}>
@@ -433,7 +433,7 @@ export function Catalog({
     <>
       <div className="row justify-between">
         <div>
-          <h1>Katalog</h1>
+          <h1>Produk</h1>
           <small>{products?.length} item</small>
         </div>
         <button className="primary" onClick={() => open(null)}>
@@ -477,11 +477,11 @@ export function Catalog({
             <option value="archive">Arsip</option>
           </select>
         </div>
-        {error}
+        {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat katalog…" />}
         <div className="catalog-list">
           {!products?.length && data && (
             <p className="empty-state">
-              {data.length ? "Item tidak ditemukan" : "Katalog masih kosong"}
+              {data.length ? "Item tidak ditemukan" : "Produk masih kosong"}
             </p>
           )}
           {products?.map((p) => (
