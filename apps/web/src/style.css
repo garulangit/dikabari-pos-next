@@ -2971,3 +2971,12 @@ footer a:hover{color:var(--accent)}
  [data-open="false"] .sidebar nav button{min-height:40px;border-radius:10px}
  [data-open="false"] .brand img{width:28px;height:28px}
 }
+.pos-toolbar{padding:2px 0}
+.tools{gap:6px;flex-wrap:nowrap}
+.tools button{min-height:40px;height:40px;padding:0 10px;border-radius:11px;flex:0 0 auto}
+.tools button span{display:none!important}
+.tools input{height:40px;min-height:40px;border-radius:11px}
+.tools>svg{top:10px}
+.chips{padding:6px 0 2px;gap:6px}
+.chips button{min-height:34px;height:34px;padding:0 12px;font-size:.85rem;border-radius:10px}
+.chips svg{width:16px;height:16px}
