@@ -2007,3 +2007,51 @@ main.internal {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.settings {
+  max-width: 1024px;
+}
+.subnav {
+  gap: 4px;
+  border-bottom: var(--stroke);
+}
+.subnav button {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.subnav button[aria-current] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.settings > form:has(.business-grid) {
+  background: none;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+}
+.business-grid,
+.staff-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.staff-grid > section {
+  order: -1;
+}
+.settings > form > button[type="submit"] {
+  justify-self: end;
+}
+@media (max-width: 799px) {
+  .business-grid,
+  .staff-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .subnav button {
+    padding-inline: 8px;
+  }
+}

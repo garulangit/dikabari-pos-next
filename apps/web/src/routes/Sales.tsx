@@ -6,7 +6,6 @@ import { Field, Form, Action, useLoad } from "../lib/ui";
 export function Settings({ u }: { u: s.User }) {
   return (
     <Form
-      title="Usaha & struk"
       onSave={async (f, form) => {
         await call(s.settings, {
           name: f.name,
@@ -23,65 +22,87 @@ export function Settings({ u }: { u: s.User }) {
         location.reload();
       }}
     >
-      <Field label="Nama usaha" name="name" defaultValue={u.business || ""} />
-      <Field
-        label="Alamat"
-        name="address"
-        required={false}
-        defaultValue={u.address || ""}
-      />
-      <Field
-        label="Telepon"
-        name="phone"
-        required={false}
-        defaultValue={u.phone || ""}
-      />
-      <Field label="Logo" name="logo" type="file" required={false} />
-      {u.logo && <Field type="checkbox" label="Lepas logo" name="removeLogo" />}
-      <Field
-        label="Pesan struk"
-        name="footer"
-        required={false}
-        defaultValue={u.receipt_footer || ""}
-      />
-      <label>
-        Lebar kertas
-        <select name="width" defaultValue={u.paper_width || 58}>
-          <option>58</option>
-          <option>80</option>
-        </select>
-      </label>
-      <Field
-        label="Diskon maksimum kasir (%)"
-        type="number"
-        max={100}
-        name="discount"
-        defaultValue={u.cashier_discount || 0}
-      />
-      <Field
-        label="Cegah stok negatif"
-        name="prevent"
-        type="checkbox"
-        defaultChecked={!!u.prevent_negative}
-      />
-      <Field
-        label="QRIS privat · PNG/JPG 192–2048 px, maks. 2 MB"
-        type="file"
-        name="photo"
-        required={false}
-      />
-      {u.qris_image && (
-        <>
-          <QR u={u} />
-          <Field label="Lepas QRIS" type="checkbox" name="remove" />
-        </>
-      )}
-      <Field
-        label="Kata sandi untuk mengubah QRIS"
-        type="password"
-        name="current"
-        required={false}
-      />
+      <div className="business-grid">
+        <section className="card">
+          <h2>Profil usaha</h2>
+          <Field
+            label="Nama usaha"
+            name="name"
+            defaultValue={u.business || ""}
+          />
+          <Field
+            label="Alamat"
+            name="address"
+            required={false}
+            defaultValue={u.address || ""}
+          />
+          <Field
+            label="Telepon"
+            name="phone"
+            required={false}
+            defaultValue={u.phone || ""}
+          />
+          <Field label="Logo" name="logo" type="file" required={false} />
+          {u.logo && (
+            <Field type="checkbox" label="Lepas logo" name="removeLogo" />
+          )}
+        </section>
+        <div className="stack">
+          <section className="card">
+            <h2>Cetak struk</h2>
+            <Field
+              label="Pesan struk"
+              name="footer"
+              required={false}
+              defaultValue={u.receipt_footer || ""}
+            />
+            <label>
+              Lebar kertas
+              <select name="width" defaultValue={u.paper_width || 58}>
+                <option>58</option>
+                <option>80</option>
+              </select>
+            </label>
+            <Field
+              label="Diskon maksimum kasir (%)"
+              type="number"
+              max={100}
+              name="discount"
+              defaultValue={u.cashier_discount || 0}
+            />
+          </section>
+          <section className="card">
+            <h2>Persediaan</h2>
+            <Field
+              label="Cegah stok negatif"
+              name="prevent"
+              type="checkbox"
+              defaultChecked={!!u.prevent_negative}
+            />
+          </section>
+        </div>
+      </div>
+      <section className="card">
+        <h2>QRIS statis</h2>
+        <Field
+          label="QRIS privat · PNG/JPG 192–2048 px, maks. 2 MB"
+          type="file"
+          name="photo"
+          required={false}
+        />
+        {u.qris_image && (
+          <>
+            <QR u={u} />
+            <Field label="Lepas QRIS" type="checkbox" name="remove" />
+          </>
+        )}
+        <Field
+          label="Kata sandi untuk mengubah QRIS"
+          type="password"
+          name="current"
+          required={false}
+        />
+      </section>
     </Form>
   );
 }

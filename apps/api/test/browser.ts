@@ -83,8 +83,9 @@ export async function serve() {
         await page.locator(".jump").waitFor();
         await click("Mode gelap");
         await click("Pengaturan");
+        await click("Tampilan");
         await click("Tab tengah");
-        await click("Servis");
+        await page.locator('[data-menu="Servis"]').click();
         await page
           .getByRole("button", { name: /Dibatalkan/ })
           .first()

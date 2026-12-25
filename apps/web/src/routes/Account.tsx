@@ -211,7 +211,7 @@ export function Admin() {
 }
 function Staff() {
   const { data, error, refresh } = useLoad(() => call(s.staff, {}));
-  const logs = useLoad(() => call(s.logs, {}));
+
   return (
     <>
       <Form
@@ -227,7 +227,7 @@ function Staff() {
         <Field name="current" label="Kata sandi pemilik" type="password" />
       </Form>
       <section className="card">
-        <h2>Tim kasir</h2>
+        <h2>Daftar kasir</h2>
         {error}
         {data?.map((r) => (
           <div className="row justify-between" key={r.id}>
@@ -269,66 +269,131 @@ function Staff() {
             </Action>
           </div>
         ))}
-        <details>
-          <summary>Aktivitas terakhir</summary>
-          {logs.error}
-          {logs.data?.map((r, i) => (
-            <p key={i}>
-              {date(r.created_at)} · ID {r.user_id} {r.action}
-            </p>
-          ))}
-        </details>
       </section>
     </>
   );
 }
-export function Account({ u }: { u: s.User }) {
+function Activity() {
+  const logs = useLoad(() => call(s.logs, {}));
   return (
-    <>
-      <Layout />
-      <div className="tiles">
-        <section className="card">
-          <h2>{u.name}</h2>
-          <p className="muted">
-            {u.business || "Platform"} ·{" "}
-            {u.role === "owner"
-              ? "Pemilik"
-              : u.role === "cashier"
-                ? "Kasir"
-                : "Superadmin"}
-          </p>
-          <Action
-            run={async () => {
-              await call(s.logout, {});
-              location.replace("/login");
+    <section className="card ledger">
+      <h2>Aktivitas usaha</h2>
+      {logs.error}
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>ID pengguna</th>
+              <th>Aktivitas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {logs.data?.map((r, i) => (
+              <tr key={i}>
+                <td>{date(r.created_at)}</td>
+                <td>{r.user_id}</td>
+                <td>{r.action}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+export function Account({ u, plan }: { u: s.User; plan: string }) {
+  const owner = u.role === "owner";
+  const active = owner && u.enabled;
+  const tabs = [
+    ...(active ? ["Usaha", "Kasir", "Servis", "Aktivitas"] : []),
+    ...(owner ? ["Langganan"] : []),
+    "Keamanan",
+    "Tampilan",
+  ];
+  const [tab, set] = useState(tabs[0]);
+  return (
+    <div className="stack settings">
+      {!u.enabled && u.role !== "superadmin" && (
+        <p role="alert" className="notice warn">
+          Akses usaha berakhir. Hubungi{" "}
+          {owner ? "pengelola DIKABARI" : "pemilik usaha"} untuk mengaktifkan
+          kembali akses.
+        </p>
+      )}
+      <nav className="subnav" aria-label="Bagian pengaturan">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            aria-current={t === tab ? "page" : undefined}
+            onClick={() => set(t)}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+      {tab === "Tampilan" && <Layout />}
+      {active && tab === "Usaha" && <Settings u={u} />}
+      {active && tab === "Kasir" && (
+        <div className="staff-grid">
+          <Staff />
+        </div>
+      )}
+      {active && tab === "Servis" && <Configure />}
+      {active && tab === "Aktivitas" && <Activity />}
+      {owner && tab === "Langganan" && (
+        <section className="card max-w-xl">
+          <div className="row justify-between">
+            <h2>DIKABARI POS</h2>
+            <span className="badge">{u.enabled ? "Aktif" : "Kedaluwarsa"}</span>
+          </div>
+          <h1>{plan}</h1>
+          <div className="row justify-between">
+            ID usaha <b>#{u.merchant_id}</b>
+          </div>
+          <div className="row justify-between">
+            Akhir masa akses <b>{u.until ? date(u.until) + " WIB" : "—"}</b>
+          </div>
+        </section>
+      )}
+      {tab === "Keamanan" && (
+        <div className="stack max-w-xl">
+          <section className="card">
+            <h2>{u.name}</h2>
+            <p className="muted">
+              {u.business || "Platform"} ·{" "}
+              {u.role === "owner"
+                ? "Pemilik"
+                : u.role === "cashier"
+                  ? "Kasir"
+                  : "Superadmin"}
+            </p>
+            <Action
+              run={async () => {
+                await call(s.logout, {});
+                location.replace("/login");
+              }}
+            >
+              <Icon name="Keluar" /> Keluar
+            </Action>
+          </section>
+          <Form
+            title="Ganti kata sandi"
+            onSave={async ({ current, password }) => {
+              await call(s.change, { current, password });
+              location.reload();
             }}
           >
-            <Icon name="Keluar" /> Keluar
-          </Action>
-        </section>
-        <Form
-          title="Ganti kata sandi"
-          onSave={async ({ current, password }) => {
-            await call(s.change, { current, password });
-            location.reload();
-          }}
-        >
-          <Field name="current" type="password" label="Kata sandi lama" />
-          <Field
-            name="password"
-            type="password"
-            label="Kata sandi baru · minimal 10 karakter dengan huruf dan angka"
-          />
-        </Form>
-        {u.enabled && u.role === "owner" && (
-          <>
-            <Settings u={u} />
-            <Configure />
-            <Staff />
-          </>
-        )}
-      </div>
-    </>
+            <Field name="current" type="password" label="Kata sandi lama" />
+            <Field
+              name="password"
+              type="password"
+              label="Kata sandi baru · minimal 10 karakter dengan huruf dan angka"
+            />
+          </Form>
+        </div>
+      )}
+    </div>
   );
 }
 export function Workspace({
@@ -361,7 +426,7 @@ export function Workspace({
       {(page === "Katalog" || page === "Stok") && (
         <Catalog key={page} inventory={page === "Stok"} go={go} />
       )}
-      {page === "Akun" && <Account u={u} />}
+      {page === "Akun" && <Account u={u} plan={connection} />}
     </Shell>
   );
 }
