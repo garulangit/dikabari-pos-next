@@ -2,7 +2,7 @@ import { Glyph } from "../lib/Glyph";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
-import { Field, Form, useLoad } from "../lib/ui";
+import { Field, Form, useLoad, Loading, LoadError } from "../lib/ui";
 import { openDraftStore } from "../lib/drafts";
 import { Receipt, QR, OpenShift } from "./Sales";
 type Cart = {
@@ -60,6 +60,7 @@ function Options({
           </button>
         </div>
         {p.description && <p className="muted">{p.description}</p>}
+        {p.track_stock && <p className="muted">Stok tersedia {p.stock} unit. Harga varian di bawah adalah harga akhir per item.</p>}
         {p.variants.length > 0 && (
           <fieldset>
             <legend>Varian</legend>
@@ -67,7 +68,7 @@ function Options({
               <label key={i} className="row">
                 <input name="variant" type="radio" value={i} required />
                 {v.name}
-                {v.price ? " +" + rp(v.price) : ""}
+                {" · " + rp(p.price + v.price)}
               </label>
             ))}
           </fieldset>
@@ -89,7 +90,7 @@ function Options({
                   value={j}
                 />
                 {o.name}
-                {o.price ? " +" + rp(o.price) : ""}
+                {o.price ? " · tambah " + rp(o.price) : ""}
               </label>
             ))}
           </fieldset>
@@ -136,7 +137,7 @@ export function Terminal({ u, go }: { u: s.User; go: (s: string) => void }) {
   if (!data)
     return (
       <section className="card">
-        {error || "Memuat kasir…"}
+        {error ? <LoadError error={error} retry={refresh} /> : <Loading label="Memuat kasir…" />}
         <button onClick={() => go("Sif")}>Lihat sif</button>
       </section>
     );
@@ -177,7 +178,9 @@ function Register({
   );
   const [method, choose] = useState<"cash" | "qris">("cash"),
     [cash, tender] = useState(""),
-    [verified, confirmQR] = useState(false);
+    [verified, confirmQR] = useState(false),
+    [qrisRef, setQrisRef] = useState(""),
+    [stage, setStage] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
@@ -282,6 +285,7 @@ function Register({
       return;
     }
     lock(true);
+    setStage(lookup ? "Memeriksa status pembayaran…" : "Mengirim pembayaran… jangan tutup halaman ini.");
     say("");
     try {
       if (!lookup && !(await write({ active, held, pending: payment }))) return;
@@ -293,8 +297,13 @@ function Register({
         return;
       }
       if (await write({ active: blank, held })) {
+        setStage("Pembayaran berhasil tercatat.");
         show(result);
         tender("");
+        choose("cash");
+        confirmQR(false);
+        setQrisRef("");
+        paymentDialog.current?.close();
         refresh();
       }
     } catch (e) {
@@ -307,6 +316,7 @@ function Register({
         );
     } finally {
       lock(false);
+      setStage("");
     }
   }
   if (r)
@@ -325,15 +335,17 @@ function Register({
   if (pending)
     return (
       <section className="card">
-        <h2>Periksa pembayaran {pending.payment_method}</h2>
+        <h2>Pembayaran belum pasti</h2>
+        <p>Metode {pending.payment_method === "cash" ? "Tunai" : "QRIS manual"}. Jangan terima uang lagi sebelum statusnya jelas — periksa di bawah ini.</p>
         {notice}
-        <small>{pending.idempotency_key}</small>
+        {stage && <p role="status" className="notice">{stage}</p>}
+        <details><summary>Detail teknis</summary><small>{pending.idempotency_key}</small></details>
         <button
           className="primary"
           disabled={busy}
           onClick={() => process(pending, true)}
         >
-          Cek status pembayaran
+          {busy ? "Memeriksa…" : "Periksa status pembayaran"}
         </button>
         <button disabled={busy} onClick={() => process(pending)}>
           Kirim ulang permintaan yang sama
@@ -370,6 +382,7 @@ function Register({
       <div className="stack">
         <div className="pos-toolbar">
           <div className="row tools">
+            <button aria-label="Kembali ke Dashboard" onClick={() => go("Dashboard")}><Glyph name="arrow-left" /><span>Kembali</span></button>
             <Glyph name="search" />
             <input
               aria-label="Cari produk"
@@ -580,10 +593,10 @@ function Register({
               "Produk tidak ditemukan. Coba kata kunci atau kategori lain."
             ) : u.role === "owner" ? (
               <button onClick={() => go("Katalog")}>
-                Belum ada produk — tambah di Katalog
+                Belum ada produk — tambah di menu Produk
               </button>
             ) : (
-              "Belum ada produk. Minta pemilik menambahkan produk di Katalog."
+              "Belum ada produk. Minta pemilik menambahkan produk di menu Produk."
             )}
           </section>
         )}
@@ -694,15 +707,7 @@ function Register({
             <Glyph name="history" size={16} /> Tahan
           </button>
           <details>
-            <summary>
-              Lainnya {active.discount > 0 && "· Diskon " + rp(active.discount)}
-            </summary>
-            <Field
-              type="number"
-              label="Diskon rupiah"
-              value={active.discount}
-              onChange={(e) => change({ discount: +e.target.value })}
-            />
+            <summary>Lainnya</summary>
             <select
               aria-label="Jenis pesanan"
               value={active.order_type}
@@ -715,6 +720,12 @@ function Register({
             </select>
           </details>
         </div>
+        <Field
+          type="number"
+          label="Diskon rupiah"
+          value={active.discount}
+          onChange={(e) => change({ discount: +e.target.value })}
+        />
         <h2 className="total">
           {active.order_type === "takeaway" ? "Bawa pulang" : "Makan di tempat"}{" "}
           <span>{rp(total)}</span>
@@ -764,7 +775,7 @@ function Register({
                     confirmQR(false);
                   }}
                 >
-                  {x === "cash" ? "Tunai" : "QRIS"}
+                  {x === "cash" ? "Tunai" : "QRIS manual"}
                 </button>
               ))}
             </div>
@@ -790,6 +801,8 @@ function Register({
             ) : (
               <>
                 <QR u={u} />
+                <p className="notice">QRIS manual — periksa mutasi di aplikasi QRIS toko, pastikan nominalnya {rp(total)}, lalu centang diterima.</p>
+                <Field label="Referensi / nama pengirim di mutasi" value={qrisRef} onChange={(e) => setQrisRef(e.target.value)} placeholder="Wajib diisi" />
                 <Field
                   type="checkbox"
                   label="Dana sudah masuk di aplikasi QRIS toko"
@@ -803,13 +816,14 @@ function Register({
                 {notice}
               </p>
             )}
+            {busy && <p role="status" className="notice">{stage || "Memproses pembayaran…"} Tombol terkunci agar tidak dobel.</p>}
             <button
               className="primary pay"
               disabled={
                 busy ||
                 total < 1 ||
                 lines.some((x) => x.stale) ||
-                (method === "cash" ? +cash < total : !verified)
+                (method === "cash" ? +cash < total : !verified || !qrisRef.trim())
               }
               onClick={() =>
                 process({
@@ -822,7 +836,7 @@ function Register({
                 })
               }
             >
-              Bayar {rp(total)}
+              {busy ? "Memproses… jangan tekan lagi" : "Bayar " + rp(total)}
             </button>
           </div>
         </dialog>
