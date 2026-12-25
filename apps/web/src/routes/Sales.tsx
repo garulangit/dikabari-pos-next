@@ -210,6 +210,9 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
                 type="number"
                 name="actual"
               />
+              <button type="button" onClick={(e) => { const i = e.currentTarget.form?.elements.namedItem("actual") as HTMLInputElement; if (i) i.value = String(h.expected); }}>
+                Sesuai kas ({rp(h.expected)}) — selisih Rp0
+              </button>
             </Form>
           )}
         </div>

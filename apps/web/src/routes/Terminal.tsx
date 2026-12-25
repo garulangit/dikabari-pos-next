@@ -823,7 +823,7 @@ function Register({
                 busy ||
                 total < 1 ||
                 lines.some((x) => x.stale) ||
-                (method === "cash" ? +cash < total : !verified || !qrisRef.trim())
+                (method === "cash" ? +cash < total : !verified)
               }
               onClick={() =>
                 process({
