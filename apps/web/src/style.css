@@ -2985,3 +2985,9 @@ footer a:hover{color:var(--accent)}
 [data-page="Kasir"] .pos-toolbar{position:fixed;top:10px;left:calc(var(--rail) + 16px);right:330px;z-index:30;background:transparent;padding:0}
 [data-page="Kasir"] .pos-toolbar .chips{margin-top:14px}
 @media screen and (max-width:900px){[data-page="Kasir"] .pos-toolbar{right:190px}}
+[data-page="Kasir"] .content{padding-top:118px}
+[data-page="Kasir"] .pos-toolbar .chips{margin-top:10px}
+@media screen and (max-width:700px){
+ [data-page="Kasir"] .pos-toolbar{left:calc(var(--rail) + 8px);right:8px}
+ [data-page="Kasir"] .topbar .profile,[data-page="Kasir"] .topbar .mode-toggle{display:none}
+}
