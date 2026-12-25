@@ -16,3 +16,7 @@ Empat perintah hijau, 1 API membaca platform 1 dan tarif aktual fixture, 1 web f
 - typescript-eslint (76 KiB)
 - prettier (11376 KiB)
 - @types/node (2764 KiB)
+## 2 · Akun dan merchant
+
+Semua pemeriksaan lokal hijau (2 API + 1 web) setelah memperbaiki tipe hasil JSON tes dan JSX. Registrasi dua usaha, pemilik nonaktif, login bcrypt Laravel, persetujuan trial, perekrutan, cookie aman, penolakan akses ID kasir lintas usaha, peran, injeksi merchant_id, logout dan audit. Sesi 12 jam, hanya hash di 001_sessions.sql (aditif, RLS, rollback tercantum). bcryptjs untuk membaca hash Laravel dan membuat password baru. Worker perlu anggaran CPU bcrypt. Kueri identitas sesi/login dan daftar admin global sesuai peran, data toko dikunci per merchant dalam transaksi. Tidak ada file dihapus atau secret. npm merapikan duplikat Vitest transitif. CI fase 1 sukses (51721518174).
+- bcryptjs (152 KiB)

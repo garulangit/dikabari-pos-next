@@ -1,8 +1,18 @@
+import { Login, Workspace } from "./routes/Account";
+import { call, Failure } from "./lib/api";
+import { me } from "@pos/shared";
+import { useLoad } from "./lib/ui";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
 function App() {
+  const user = useLoad(() =>
+    call(me, {}).catch((e) => {
+      if (e instanceof Failure && e.status === 401) return null;
+      throw e;
+    }),
+  );
   const [theme, setTheme] = useState(localStorage.theme || "system");
   const [info, setInfo] = useState("Memeriksa koneksi…");
   useEffect(() => {
@@ -38,7 +48,15 @@ function App() {
         </select>
       </header>
       <main>
-        <h1>Kasir usaha Anda</h1>
+        {user.error ? (
+          <button onClick={user.refresh}>Coba lagi · {user.error}</button>
+        ) : user.data === undefined ? (
+          "Memuat…"
+        ) : user.data ? (
+          <Workspace u={user.data} />
+        ) : (
+          <Login />
+        )}
       </main>
       <footer>{info}</footer>
     </>

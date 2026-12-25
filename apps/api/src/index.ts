@@ -1,3 +1,5 @@
+import { auth } from "./routes/auth";
+import { Invalid } from "./lib/router";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { health } from "@pos/shared";
@@ -37,13 +39,25 @@ app.get("/api/health", async (c) =>
     }),
   ),
 );
+auth(app);
 app.notFound((c) =>
   c.json({ error: { code: "not_found", message: "Tidak ditemukan" } }, 404),
 );
-app.onError(() =>
-  Response.json(
+app.onError((err, c) => {
+  if (err instanceof Invalid)
+    return c.json(
+      { error: { code: "rejected", message: err.message } },
+      err.status,
+    );
+  if ("code" in err && err.code === "23505")
+    return c.json(
+      { error: { code: "duplicate", message: "Data sudah digunakan." } },
+      409,
+    );
+  console.error(err.name, "code" in err ? err.code : "internal");
+  return c.json(
     { error: { code: "internal", message: "Layanan tidak tersedia" } },
-    { status: 503 },
-  ),
-);
+    503,
+  );
+});
 export default app;
