@@ -12,7 +12,7 @@ type Cart = {
   order_type: s.Payment["order_type"];
 };
 type Draft = { active: Cart; held: Cart[]; pending?: s.Payment };
-const blank: Cart = { items: [], discount: 0, order_type: "takeaway" };
+const blank: Cart = { items: [], discount: 0, order_type: "dine_in" };
 function Options({
   p,
   add,
@@ -537,7 +537,7 @@ function Register({
           </div>
         ) : (
           <>
-            <div className="queue-chip">Antrian berikutnya <b>{s.queueLabel(data.next_queue)}</b> · {active.order_type === "takeaway" ? "Bawa pulang" : "Makan di tempat"}</div>
+            <div className="queue-chip">Antrian berikutnya <b>{s.queueLabel(data.next_queue)}</b> · {active.order_type === "takeaway" ? "Bungkus" : "Dine In"}</div>
             {!lines.length && <p className="muted">Pilih produk untuk memulai pesanan.</p>}
             <div className="order-lines">
               {lines.map(({ product, value, stale, l }, i) => {
@@ -571,17 +571,17 @@ function Register({
                 <button disabled={!lines.length || held.length >= 20} onClick={() => { write({ held: [...held, active], active: blank }); setTab("hold"); }}>
                   <Glyph name="history" size={16} /> Hold pesanan ini
                 </button>
-                <select aria-label="Jenis pesanan" value={active.order_type} onChange={(e) => change({ order_type: e.target.value as Cart["order_type"] })}>
-                  <option value="takeaway">Bungkus</option>
-                  <option value="dine_in">Di tempat</option>
-                </select>
+                <div className="order-type-toggle" role="tablist" aria-label="Jenis pesanan">
+                  <button role="tab" aria-selected={active.order_type === "dine_in"} className={active.order_type === "dine_in" ? "active" : ""} onClick={() => change({ order_type: "dine_in" })}>Dine In</button>
+                  <button role="tab" aria-selected={active.order_type === "takeaway"} className={active.order_type === "takeaway" ? "active" : ""} onClick={() => change({ order_type: "takeaway" })}>Bungkus</button>
+                </div>
               </div>
               <div className="row justify-between muted"><span>Subtotal</span><span>{rp(total + active.discount)}</span></div>
               {u.permissions.diskon && (
                 <Field type="number" label="Diskon rupiah" value={active.discount} onChange={(e) => change({ discount: +e.target.value })} />
               )}
               <h2 className="total">
-                {active.order_type === "takeaway" ? "Bawa pulang" : "Makan di tempat"} <span>{rp(total)}</span>
+                {active.order_type === "takeaway" ? "Bungkus" : "Dine In"} <span>{rp(total)}</span>
               </h2>
               <button aria-label="Buka pembayaran" className="primary checkout" disabled={!lines.length || total < 1 || busy || lines.some((x) => x.stale)} onClick={() => paymentDialog.current?.showModal()}>
                 Bayar <span>{rp(total)}</span>
