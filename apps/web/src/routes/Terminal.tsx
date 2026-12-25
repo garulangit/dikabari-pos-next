@@ -409,10 +409,6 @@ function Register({
               </button>
             ))}
           </div>
-          <button className="held-btn" aria-label="Pesanan tersimpan" onClick={() => { openCart(true); document.querySelector<HTMLDetailsElement>(".held")?.setAttribute("open", ""); }}>
-            <Glyph name="history" size={16} /> Tersimpan{held.length ? " " + held.length : ""}
-          </button>
-          <button className="primary shift-btn" onClick={() => go("Sif")}>Shift</button>
         </div>
         <div className={"shelf " + (mode === "Baris" ? "list" : "")}>
           {filtered.slice(0, limit).map((x) => (
@@ -508,6 +504,9 @@ function Register({
             <span>Pesanan</span>
             <b className="badge">{count}</b>
           </h2>
+          <button className="held-btn" aria-label="Hold pesanan" onClick={() => { openCart(true); document.querySelector<HTMLDetailsElement>(".held")?.setAttribute("open", ""); }}>
+            <Glyph name="history" size={16} /> Hold{held.length ? " " + held.length : ""}
+          </button>
           <button
             className="return-menu"
             aria-label="Kembali ke menu"
@@ -518,7 +517,7 @@ function Register({
         </div>
         {held.length > 0 && (
           <details className="held">
-            <summary>Tertahan ({held.length}/20)</summary>
+            <summary>Hold ({held.length}/20)</summary>
             {held.map((cart, i) => (
               <button
                 key={i}
@@ -597,7 +596,7 @@ function Register({
             disabled={!lines.length || held.length >= 20}
             onClick={() => write({ held: [...held, active], active: blank })}
           >
-            <Glyph name="history" size={16} /> Tahan
+            <Glyph name="history" size={16} /> Hold
           </button>
           <details>
             <summary>Lainnya</summary>
