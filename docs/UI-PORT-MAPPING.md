@@ -12,7 +12,7 @@ Acuan baca saja [Laravel 19d8ecb](https://github.com/garulangit/pos-dikabari/tre
 | Sif | shifts/{index,open,show} | routes/Sales | Terporting · shifts + shift-detail · rincian transaksi per sif tidak ada di respons sif |
 | Produk | products/{index,form,options,photo} | routes/Catalog | Terporting · products + form |
 | Stok | inventory/{index,show,history} | routes/Catalog | Terporting · stock + mutasi · tanpa riwayat global |
-| Laporan | reports/{index,header,best}, sales/table | routes/Reports | Antre |
+| Laporan | reports/{index,header,best}, sales/table | routes/Reports | Terporting · reports · hanya nilai agregat yang disediakan rebuild |
 | Pengaturan | settings/{index,business,cashiers,security,repairs,audit,plan} | routes/{Account,Sales,Workshop}, lib/Appearance | Antre |
 | Servis | repairs/{index,badge,create,customer,show,quote,payments,payment-method,receipt} | routes/Workshop | Antre |
 | Pelanggan | repairs/customers | routes/Workshop | Data pelanggan pada tiket, tanpa direktori terpisah |

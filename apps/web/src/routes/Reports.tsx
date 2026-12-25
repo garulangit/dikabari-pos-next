@@ -354,49 +354,99 @@ function Summary({
           {stock}
         </div>
       ) : (
-        <div className="tiles">
-          {best}
-          {stock}
-          <section className="card">
-            <h2>Rincian</h2>Margin {margin}% · HPP {rp(t.cost)}
-          </section>
-          <section className="card bento-donut">
-            <h3>Tunai vs QRIS</h3>
-            <div
-              className="donut"
-              style={{
-                background: `conic-gradient(var(--accent) 0 ${cashPct}%, var(--teal, #2dd4bf) ${cashPct}% 100%)`,
-              }}
-            >
-              <div className="donut-hole">
-                <strong>{cashPct}%</strong>
-                <small>tunai</small>
+        <div className="report-columns">
+          <div className="stack">
+            <section className="card">
+              <h2>Perhitungan laba kotor</h2>
+              <div className="row justify-between">
+                Omzet <b>{rp(t.revenue)}</b>
               </div>
-            </div>
-            {methods.map(({ m, revenue, f }) => (
-              <p key={m}>
-                <span className={"dot " + m} />{" "}
-                {m === "cash" ? "Tunai" : "QRIS"} · {rp(revenue)}
-                <br />
-                <small className="muted">
-                  DP {rp(f.deposits)} · retur DP {rp(f.returns)} · retur
-                  penjualan {rp(f.refunds)}
-                </small>
+              <div className="row justify-between">
+                Harga pokok penjualan (HPP) <b>−{rp(t.cost)}</b>
+              </div>
+              <div className="row justify-between border-t pt-3">
+                <b>Laba kotor</b>
+                <b className="accent">{rp(t.profit)}</b>
+              </div>
+              <p className="notice">
+                Margin {margin}% · {t.count} transaksi selesai
               </p>
-            ))}
-          </section>
-          <section className="card">
-            <h3>Per kasir</h3>
-            {cashiers.length ? (
-              cashiers.map((c) => (
-                <p key={c.k}>
-                  {c.k} · {c.count} transaksi · <strong>{rp(c.revenue)}</strong>
-                </p>
-              ))
-            ) : (
-              <p className="muted">Belum ada data.</p>
-            )}
-          </section>
+            </section>
+            <section className="card ledger">
+              <h2>Penjualan per kasir</h2>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kasir</th>
+                      <th>Transaksi</th>
+                      <th>Omzet</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cashiers.map((c) => (
+                      <tr key={c.k}>
+                        <td>{c.k}</td>
+                        <td>{c.count}</td>
+                        <td>
+                          <strong>{rp(c.revenue)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!cashiers.length && (
+                <p className="empty-state">Belum ada data.</p>
+              )}
+            </section>
+            {stock}
+          </div>
+          <div className="stack">
+            <section className="card">
+              <div>
+                <h2>Arus pembayaran</h2>
+                <small>
+                  Berdasarkan waktu penerimaan atau pengembalian dana.
+                </small>
+              </div>
+              {methods.map(({ m, f }) => (
+                <div key={m}>
+                  <h3>{m === "cash" ? "Tunai" : "QRIS"}</h3>
+                  <div className="row justify-between">
+                    Uang muka <b>{rp(f.deposits)}</b>
+                  </div>
+                  <div className="row justify-between">
+                    Retur DP <b>{rp(f.returns)}</b>
+                  </div>
+                  <div className="row justify-between">
+                    Retur penjualan <b>{rp(f.refunds)}</b>
+                  </div>
+                </div>
+              ))}
+            </section>
+            <section className="card">
+              <div>
+                <h2>Metode pembayaran</h2>
+                <small>Porsi omzet per metode.</small>
+              </div>
+              {t.revenue > 0 && (
+                <div className="method-strip">
+                  <i style={{ width: cashPct + "%" }} />
+                </div>
+              )}
+              {methods.map(({ m, revenue }) => (
+                <div className="row justify-between" key={m}>
+                  <span>
+                    <i className={"dot " + m} />{" "}
+                    {m === "cash" ? "Tunai" : "QRIS"}
+                  </span>
+                  <b>{rp(revenue)}</b>
+                </div>
+              ))}
+            </section>
+            {best}
+          </div>
         </div>
       )}
     </>

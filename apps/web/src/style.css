@@ -1980,3 +1980,30 @@ main.internal {
     gap: 8px;
   }
 }
+.report-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 1fr);
+  gap: 20px;
+}
+.report-columns .row {
+  padding-block: 4px;
+}
+.method-strip {
+  height: 12px;
+  border-radius: 10px;
+  background: var(--blue);
+  overflow: hidden;
+}
+.method-strip i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.dot.qris {
+  background: var(--blue);
+}
+@media (max-width: 840px) {
+  .report-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
