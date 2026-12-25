@@ -53,7 +53,7 @@ export function reports(app: API) {
     }
     return { ok: true };
   });
-  route(app, s.report, "owner", async (sql, d, u) => {
+  route(app, s.report, "perm:dashboard|laporan", async (sql, d, u) => {
     const m = u.merchant_id,
       a = new Date(d.from + "T00:00:00+07:00"),
       b = new Date(+new Date(d.to + "T00:00:00+07:00") + 86400000);

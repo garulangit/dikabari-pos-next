@@ -46,7 +46,7 @@ async function technician(sql: Tx, m: number, id: number | null) {
     );
 }
 export function repairs(app: API) {
-  route(app, s.repairConfig, "shop", async (sql, _, u) => {
+  route(app, s.repairConfig, "perm:servis", async (sql, _, u) => {
     const [m] = await sql`select * from merchants where id=${u.merchant_id}`;
     return {
       ...m,
@@ -96,7 +96,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.technician", { id: d.id });
     return { ok: true };
   });
-  route(app, s.workshop, "shop", async (sql, _, u) => {
+  route(app, s.workshop, "perm:servis", async (sql, _, u) => {
     const m = enabled(u);
     return {
       tickets: await tickets(sql, m),
@@ -106,7 +106,7 @@ export function repairs(app: API) {
         await sql`select * from repair_technicians where merchant_id=${m} order by name`,
     };
   });
-  route(app, s.events, "shop", async (sql, d, u) => {
+  route(app, s.events, "perm:servis", async (sql, d, u) => {
     const m = enabled(u);
     return {
       events:
@@ -115,7 +115,7 @@ export function repairs(app: API) {
         await sql`select version,snapshot from repair_quote_history where merchant_id=${m} and ticket_id=${d.id} order by version desc`,
     };
   });
-  route(app, s.updateCustomer, "shop", async (sql, { id, ...patch }, u) => {
+  route(app, s.updateCustomer, "perm:servis", async (sql, { id, ...patch }, u) => {
     const m = enabled(u);
     check(
       (
@@ -125,7 +125,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.customer", { id });
     return { ok: true };
   });
-  route(app, s.intake, "shop", async (sql, d, u, c) => {
+  route(app, s.intake, "perm:servis", async (sql, d, u, c) => {
     const m = enabled(u),
       fingerprint = await digest(JSON.stringify(d));
     const [prior] =
@@ -185,7 +185,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.intake", { id: t.id });
     return t;
   });
-  route(app, s.progress, "shop", async (sql, { id, revision, ...patch }, u) => {
+  route(app, s.progress, "perm:servis", async (sql, { id, revision, ...patch }, u) => {
     const m = enabled(u),
       t = await current(sql, u, id, revision);
     const status = patch.status,
@@ -217,7 +217,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.progress", { id, status });
     return { ok: true };
   });
-  route(app, s.quote, "shop", async (sql, d, u) => {
+  route(app, s.quote, "perm:servis", async (sql, d, u) => {
     const m = enabled(u),
       t = await current(sql, u, d.id, d.revision);
     check(
@@ -256,7 +256,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.quote", { id: t.id, total });
     return { ok: true };
   });
-  route(app, s.deposit, "shop", async (sql, d, u) => {
+  route(app, s.deposit, "perm:servis", async (sql, d, u) => {
     const m = enabled(u),
       t = await current(sql, u, d.id);
     const [old] =
@@ -288,7 +288,7 @@ export function repairs(app: API) {
     await audit(sql, m, u.id, "repair.deposit", { id: d.id, amount: d.amount });
     return { ok: true };
   });
-  route(app, s.refund, "owner", async (sql, d, u) => {
+  route(app, s.refund, "perm:refund", async (sql, d, u) => {
     const m = enabled(u),
       t = await current(sql, u, d.id);
     const [r] =
@@ -312,7 +312,7 @@ export function repairs(app: API) {
   route(
     app,
     s.settle,
-    "shop",
+    "perm:servis",
     async (sql, { id, quote_version, deposit_id, ...payment }, u) => {
       const m = enabled(u),
         t = await current(sql, u, id);
