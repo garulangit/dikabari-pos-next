@@ -324,7 +324,7 @@ if (process.env.POS_TEST_BROWSER)
       await page.getByText("Kopi", { exact: true }).click();
       await page.locator(".jump").click();
       await click("Kombinasi");
-      await page.getByLabel("Varian").selectOption("0");
+      await page.getByRole("radio", { name: /Besar/ }).check();
       await click("Tambah ke pesanan");
       await page.getByRole("button", { name: "Kurangi jumlah" }).click();
       await click("Tahan");

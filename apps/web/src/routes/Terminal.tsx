@@ -4,7 +4,7 @@ import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
 import { Field, Form, useLoad } from "../lib/ui";
 import { openDraftStore } from "../lib/drafts";
-import { Receipt, QR } from "./Sales";
+import { Receipt, QR, OpenShift } from "./Sales";
 type Cart = {
   items: s.Line[];
   discount: number;
@@ -21,10 +21,18 @@ function Options({
   add: (l: s.Line) => void;
   cancel: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
   return (
-    <div className="fixed inset-0 overlay z-50 overflow-auto p-5">
+    <dialog
+      ref={dialog}
+      aria-labelledby="options-title"
+      className="product-options"
+      onCancel={cancel}
+    >
       <Form
-        title={p.name + " · " + rp(p.price)}
         submit="Tambah ke pesanan"
         onSave={async (f, data) => {
           add({
@@ -43,21 +51,26 @@ function Options({
           });
         }}
       >
-        <button type="button" onClick={cancel}>
-          Kembali
-        </button>
+        <div className="row justify-between">
+          <h2 id="options-title">
+            {p.name} · {rp(p.price)}
+          </h2>
+          <button type="button" aria-label="Tutup" onClick={cancel}>
+            <Glyph name="x" />
+          </button>
+        </div>
+        {p.description && <p className="muted">{p.description}</p>}
         {p.variants.length > 0 && (
-          <label>
-            Varian
-            <select name="variant" required>
-              <option value="">Pilih varian</option>
-              {p.variants.map((v, i) => (
-                <option value={i} key={i}>
-                  {v.name} +{rp(v.price)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <fieldset>
+            <legend>Varian</legend>
+            {p.variants.map((v, i) => (
+              <label key={i} className="row">
+                <input name="variant" type="radio" value={i} required />
+                {v.name}
+                {v.price ? " +" + rp(v.price) : ""}
+              </label>
+            ))}
+          </fieldset>
         )}
         {p.modifiers.map((g, i) => (
           <fieldset key={i}>
@@ -75,7 +88,8 @@ function Options({
                   type={g.multiple ? "checkbox" : "radio"}
                   value={j}
                 />
-                {o.name} +{rp(o.price)}
+                {o.name}
+                {o.price ? " +" + rp(o.price) : ""}
               </label>
             ))}
           </fieldset>
@@ -99,11 +113,26 @@ function Options({
         />
         <Field label="Catatan" name="note" required={false} maxLength={150} />
       </Form>
-    </div>
+    </dialog>
   );
 }
 export function Terminal({ u, go }: { u: s.User; go: (s: string) => void }) {
   const { data, error, refresh } = useLoad(() => call(s.terminal, {}));
+  if (!data && error === "Buka sif dahulu.")
+    return (
+      <section className="card shift-prompt">
+        <span className="auth-icon">
+          <Glyph name="store" size={32} />
+        </span>
+        <div>
+          <h1>Siap berjualan?</h1>
+          <p className="muted mt-2">
+            Hitung uang di laci dan buka sif untuk mencatat penjualan.
+          </p>
+        </div>
+        <OpenShift onOpened={refresh} />
+      </section>
+    );
   if (!data)
     return (
       <section className="card">
