@@ -258,16 +258,17 @@ export function Legal() {
         <>
           <h2>Data yang digunakan</h2>
           <p>
-            Usaha menyimpan identitas akun, transaksi, nomor pelanggan, catatan
-            dan foto servis untuk operasional serta rekonsiliasi. Data diproses
-            melalui Cloudflare dan Supabase. Draf pesanan tersimpan terenkripsi
-            pada perangkat.
+            DIKABARI POS menyimpan data yang Anda masukkan — akun, produk,
+            transaksi, stok, serta catatan dan foto servis — supaya usaha Anda
+            bisa berjalan dan laporan Anda akurat. Data usaha Anda hanya bisa
+            diakses oleh akun Anda dan kasir yang Anda beri izin; kami tidak
+            menjual data Anda ke pihak lain. Pesanan yang belum selesai
+            tersimpan aman di perangkat Anda, jadi tidak hilang bila aplikasi
+            tertutup.
           </p>
           <h2>Akses dan permintaan data</h2>
           <p>
-            Jaga kerahasiaan tautan pelacakan dan persetujuan. Hubungi pemilik
-            usaha untuk koreksi data. Jangan gunakan data pelanggan asli di
-            staging.
+            Jaga kerahasiaan kata sandi dan tautan pelacakan servis Anda. Bila ada data yang keliru atau ingin dihapus, hubungi pengelola DIKABARI POS.
           </p>
         </>
       ) : (
