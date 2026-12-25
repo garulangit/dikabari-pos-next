@@ -85,6 +85,19 @@ export function Shell({
     window.addEventListener("resize", alignActive);
     return () => window.removeEventListener("resize", alignActive);
   }, [page]);
+  useEffect(() => {
+    let x0 = 0, y0 = 0;
+    const start = (e: TouchEvent) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; };
+    const end = (e: TouchEvent) => {
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > 60) return;
+      if (dx > 0 && x0 < 40) toggle(true);
+      if (dx < 0) toggle(false);
+    };
+    window.addEventListener("touchstart", start, { passive: true });
+    window.addEventListener("touchend", end, { passive: true });
+    return () => { window.removeEventListener("touchstart", start); window.removeEventListener("touchend", end); };
+  }, []);
   const navigate = (id: string) => {
     go(id);
     toggle(false);
@@ -109,7 +122,7 @@ export function Shell({
         <div className="brand-row">
           <Brand />
           <button onClick={close} aria-label="Tutup menu">
-            <Glyph name="x" />
+            <span aria-hidden="true" style={{fontSize:"1.4rem",lineHeight:1}}>‹</span>
           </button>
         </div>
         <div className="shop">
