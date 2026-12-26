@@ -3,7 +3,14 @@ import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import * as s from "@pos/shared";
 import { call, base, encode, rp, date, Failure } from "../lib/api";
-import { Action, Field, Form, useLoad, type Fields, Loading, LoadError } from "../lib/ui";
+import {
+  Field,
+  Form,
+  useLoad,
+  type Fields,
+  Loading,
+  LoadError,
+} from "../lib/ui";
 import { Receipt, QR } from "./Sales";
 type Board = s.z.output<typeof s.workshop.output>;
 type Config = s.z.output<typeof s.repairConfig.output>;
@@ -43,7 +50,7 @@ export function Configure() {
         defaultChecked={c.repairs_enabled}
       />
       <Field
-        label="Alamat /cek/ · terkunci setelah tiket pertama"
+        label="Alamat /servis/ · terkunci setelah tiket pertama"
         name="slug"
         defaultValue={c.repair_slug || ""}
         placeholder="nama-toko"
@@ -65,66 +72,56 @@ export function Configure() {
         type="number"
         defaultValue={c.repair_warranty_days}
       />
-      <Field
-        label="Tampilkan logo"
-        name="logo"
-        type="checkbox"
-        defaultChecked={c.repair_show_logo}
-      />
-      <Field
-        label="Ketentuan servis"
-        name="terms"
-        required={false}
-        defaultValue={c.repair_terms || ""}
-      />
-      <Field
-        label="Pesan WhatsApp"
-        name="message"
-        required={false}
-        defaultValue={c.repair_message || ""}
-      />
-      <Field
-        label="Empat tahap, pisahkan dengan koma"
-        name="labels"
-        defaultValue={c.repair_labels.join(", ")}
-      />
-      <Field
-        label="Jenis perangkat, pisahkan dengan koma"
-        name="categories"
-        required={false}
-        defaultValue={c.repair_categories.join(", ")}
-      />
-      <Field
-        label="Kolom tambahan, pisahkan dengan koma"
-        name="fields"
-        required={false}
-        defaultValue={c.repair_fields.join(", ")}
-      />
+      <details>
+        <summary>Detail (opsional)</summary>
+        <Field
+          label="Tampilkan logo"
+          name="logo"
+          type="checkbox"
+          defaultChecked={c.repair_show_logo}
+        />
+        <Field
+          label="Ketentuan servis"
+          name="terms"
+          required={false}
+          defaultValue={c.repair_terms || ""}
+        />
+        <Field
+          label="Pesan WhatsApp"
+          name="message"
+          required={false}
+          defaultValue={c.repair_message || ""}
+        />
+        <Field
+          label="Empat tahap (tetap)"
+          name="labels"
+          defaultValue={c.repair_labels.join(", ")}
+        />
+        <Field
+          label="Jenis perangkat, pisahkan dengan koma"
+          name="categories"
+          required={false}
+          defaultValue={c.repair_categories.join(", ")}
+        />
+        <Field
+          label="Kolom tambahan, pisahkan dengan koma"
+          name="fields"
+          required={false}
+          defaultValue={c.repair_fields.join(", ")}
+        />
+      </details>
     </Form>
   );
 }
-const notes = (f: Fields) => ({
-  technician_id: +f.tech || null,
+const notes = (f: Fields, t?: s.Ticket) => ({
+  technician_id: t?.technician_id ?? null,
   internal_note: f.internal || null,
   public_note: f.public || null,
   expected_date: f.day || null,
 });
-function Notes({ b, t }: { b: Board; t?: s.Ticket }) {
+function Notes({ t }: { t?: s.Ticket }) {
   return (
     <>
-      <label>
-        Teknisi
-        <select name="tech" defaultValue={t?.technician_id || ""}>
-          <option value="">Belum ditugaskan</option>
-          {b.techs
-            .filter((x) => x.active || x.id === t?.technician_id)
-            .map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-        </select>
-      </label>
       <Field
         label="Estimasi selesai"
         type="date"
@@ -185,30 +182,40 @@ function Intake({
           ...notes(f),
           device: f.device,
           complaint: f.complaint,
-          brand: f.brand,
-          model: f.model,
-          serial: f.serial,
-          condition: f.condition,
-          accessories: f.accessories,
+          brand: f.brand || null,
+          model: f.model || null,
+          serial: f.serial || null,
+          condition: f.condition || null,
+          accessories: f.accessories || null,
           priority: !!f.priority,
           photo: await encode(form),
-          warranty_days: +f.warranty,
+          warranty_days: c.repair_warranty_days,
           extra: Object.fromEntries(
-            c.repair_fields.map((x, i) => [x, f["extra" + i]]),
+            c.repair_fields.map((x, i) => [x, f["extra" + i] || ""]),
           ),
         });
         open(id);
       }}
     >
-      <div className="repair-grid">
-        <div className="stack">
-          <section className="card">
-            <h2 className="row">
-              <Glyph name="user-round" />
-              Pelanggan
-            </h2>
+      <section className="card stack">
+        {!existing && (
+          <>
+            <Field name="name" label="Nama pelanggan" />
+            <Field name="phone" label="WhatsApp" />
+          </>
+        )}
+        <Field label="Barang" name="device" list="categories" />
+        <datalist id="categories">
+          {c.repair_categories.map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </datalist>
+        <Field label="Keluhan" name="complaint" />
+        <details>
+          <summary>Detail (opsional)</summary>
+          <div className="stack">
             <label>
-              Pilih pelanggan
+              Pelanggan lama
               <select value={existing} onChange={(e) => set(e.target.value)}>
                 <option value="">Baru</option>
                 {b.customers.map((x) => (
@@ -218,83 +225,127 @@ function Intake({
                 ))}
               </select>
             </label>
-            {!existing && <Customer />}
-          </section>
-          <section className="card">
-            <h2 className="row">
-              <Glyph name="package" /> Barang yang diterima
-            </h2>
-            <div className="repair-fields">
-              <Field label="Perangkat" name="device" list="categories" />
-              <datalist id="categories">
-                {c.repair_categories.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </datalist>
-              <Field label="Keluhan" name="complaint" />
-              {Object.entries({
-                brand: "Merek",
-                model: "Model",
-                serial: "Nomor seri",
-                condition: "Kondisi",
-                accessories: "Kelengkapan",
-              }).map(([k, v]) => (
-                <Field key={k} label={v} name={k} required={false} />
-              ))}
-              {c.repair_fields.map((x, i) => (
-                <Field key={x} label={x} name={"extra" + i} required={false} />
-              ))}
-            </div>
+            {!existing && (
+              <Field name="address" label="Alamat" required={false} />
+            )}
+            {Object.entries({
+              brand: "Merek",
+              model: "Model",
+              serial: "Nomor seri",
+              condition: "Kondisi",
+              accessories: "Kelengkapan",
+            }).map(([k, v]) => (
+              <Field key={k} label={v} name={k} required={false} />
+            ))}
+            {c.repair_fields.map((x, i) => (
+              <Field key={x} label={x} name={"extra" + i} required={false} />
+            ))}
             <Field
               label="Foto penerimaan privat"
               name="photo"
               type="file"
               required={false}
             />
-          </section>
-        </div>
-        <aside className="card">
-          <h2 className="row">
-            <Glyph name="file-text" />
-            Rencana servis
-          </h2>
-          <Notes b={b} />
-          <Field
-            label="Garansi (hari)"
-            type="number"
-            name="warranty"
-            defaultValue={c.repair_warranty_days}
-          />
-          <Field label="Prioritas" type="checkbox" name="priority" />
-        </aside>
-      </div>
+            <Notes />
+            <Field label="Prioritas" type="checkbox" name="priority" />
+          </div>
+        </details>
+      </section>
     </Form>
   );
 }
 // Group the loaded tickets using RepairController's labels. No revenue or due-date estimates.
 const ticketGroups = [
-  ["Antrean", "clock-3", ["received", "queued"]],
+  ["Pengajuan", "bell", ["requested"]],
+  ["Diterima", "clock-3", ["received", "queued"]],
   [
     "Dikerjakan",
     "wrench",
-    ["inspecting", "waiting_parts", "repairing", "testing"],
+    [
+      "inspecting",
+      "approval",
+      "rejected",
+      "waiting_parts",
+      "repairing",
+      "testing",
+    ],
   ],
-  ["Penawaran", "file-text", ["approval", "rejected"]],
   ["Siap diambil", "package-check", ["ready"]],
-  ["Selesai", "circle-check", ["completed"]],
+  ["Selesai", "circle-check", ["completed", "cancelled", "unrepairable", "request_rejected"]],
 ] as const;
+function RequestQr({ slug, business }: { slug: string; business: string }) {
+  const url = location.origin + "/servis/" + slug;
+  const download = () => {
+    const svg = document.getElementById("request-qr")?.querySelector("svg");
+    if (!svg) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1280;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#111111";
+      ctx.textAlign = "center";
+      ctx.font = "bold 56px sans-serif";
+      ctx.fillText(business, 512, 110, 920);
+      ctx.font = "44px sans-serif";
+      ctx.fillText("Scan untuk ajukan servis", 512, 180, 920);
+      ctx.drawImage(img, 112, 230, 800, 800);
+      ctx.font = "36px sans-serif";
+      ctx.fillText(url, 512, 1120, 920);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "qr-pengajuan-servis-" + slug + ".png";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+    };
+    img.src =
+      "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  };
+  return (
+    <section className="card row">
+      <span id="request-qr">
+        <QRCodeSVG size={112} level="M" marginSize={4} value={url} />
+      </span>
+      <div className="grow">
+        <h2>QR pengajuan servis</h2>
+        <p className="muted">
+          Tempel di toko. Pelanggan scan, isi nama/WA/barang/keluhan, lalu
+          pengajuan masuk ke kotak Pengajuan di sini.
+        </p>
+        <small>{url}</small>
+      </div>
+      <button onClick={download}>Unduh QR (PNG)</button>
+    </section>
+  );
+}
 export function Workshop({ u }: { u: s.User }) {
   const config = useLoad(() => call(s.repairConfig, {})),
     { data: b, error, refresh } = useLoad(() => call(s.workshop, {}));
   const [selected, open] = useState<number>(),
     [query, search] = useState(""),
-    [status, set] = useState(""),
     [group, setGroup] = useState<readonly string[]>([]),
-    [technician, filterTech] = useState(""),
     [keyword, findCustomer] = useState(""),
     [customers, showCustomers] = useState(false);
   const c = config.data;
-  if (!b || !c) return error || config.error ? <LoadError error={error || config.error} retry={() => { refresh(); config.refresh(); }} /> : <Loading label="Memuat servis…" />;
+  if (!b || !c)
+    return error || config.error ? (
+      <LoadError
+        error={error || config.error}
+        retry={() => {
+          refresh();
+          config.refresh();
+        }}
+      />
+    ) : (
+      <Loading label="Memuat servis…" />
+    );
   const t = b.tickets.find((x) => x.id === selected);
   const props = { b, c, u, refresh };
   if (selected !== undefined)
@@ -323,8 +374,10 @@ export function Workshop({ u }: { u: s.User }) {
             t={t}
             {...props}
           />
+        ) : error ? (
+          <LoadError error={error} retry={refresh} />
         ) : (
-          error ? <LoadError error={error} retry={refresh} /> : <Loading label="Memuat tiket…" />
+          <Loading label="Memuat tiket…" />
         )}
       </>
     );
@@ -398,13 +451,10 @@ export function Workshop({ u }: { u: s.User }) {
       </>
     );
   const filtered = b.tickets.filter((x) => {
-    const r = b.customers.find((y) => y.id === x.customer_id),
-      tech = b.techs.find((y) => y.id === x.technician_id);
+    const r = b.customers.find((y) => y.id === x.customer_id);
     return (
       (!group.length || group.includes(x.status)) &&
-      (!status || x.status === status) &&
-      (!technician || technician === String(x.technician_id)) &&
-      [x.number, x.device, r?.name, r?.phone, tech?.name]
+      [x.number, x.device, r?.name, r?.phone]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase())
@@ -420,9 +470,9 @@ export function Workshop({ u }: { u: s.User }) {
               className="font-semibold"
               target="_blank"
               rel="noreferrer"
-              href={"/cek/" + c.repair_slug}
+              href={"/servis/" + c.repair_slug}
             >
-              Halaman pelacakan pelanggan ↗
+              Halaman pengajuan + pelacakan pelanggan ↗
             </a>
           )}
         </div>
@@ -434,6 +484,7 @@ export function Workshop({ u }: { u: s.User }) {
           <Glyph name="plus" size={16} /> Terima servis
         </button>
       </div>
+      {c.repair_slug && <RequestQr slug={c.repair_slug} business={u.business || "Servis"} />}
       <div className="ticket-groups">
         {ticketGroups.map(([name, icon, states]) => (
           <button
@@ -462,8 +513,6 @@ export function Workshop({ u }: { u: s.User }) {
         <button
           onClick={() => {
             setGroup([]);
-            set("");
-            filterTech("");
             search("");
           }}
         >
@@ -476,40 +525,15 @@ export function Workshop({ u }: { u: s.User }) {
             value={query}
             className="grow"
             aria-label="Cari tiket"
-            placeholder="No. tiket, pelanggan, barang, teknisi…"
+            placeholder="No. tiket, pelanggan, barang…"
             onChange={(e) => search(e.target.value)}
           />
-          <select
-            value={status}
-            aria-label="Status servis"
-            onChange={(e) => set(e.target.value)}
-          >
-            <option value="">Semua status</option>
-            {Object.entries(s.stages).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-          <select
-            value={technician}
-            onChange={(e) => filterTech(e.target.value)}
-            aria-label="Teknisi"
-          >
-            <option value="">Semua teknisi</option>
-            {b.techs.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
         </div>
         {!filtered.length && (
           <p className="p-4 muted">Tidak ada tiket yang sesuai.</p>
         )}
         {filtered.map((x) => {
-          const r = b.customers.find((y) => y.id === x.customer_id),
-            tech = b.techs.find((y) => y.id === x.technician_id);
+          const r = b.customers.find((y) => y.id === x.customer_id);
           return (
             <button key={x.id} onClick={() => open(x.id)}>
               <span>
@@ -520,11 +544,7 @@ export function Workshop({ u }: { u: s.User }) {
                 <br />
                 {x.device} {x.brand} {x.model}
               </span>
-              <span>
-                {r?.name}
-                <br />
-                <small>{tech?.name}</small>
-              </span>
+              <span>{r?.name}</span>
               <span>
                 <span className="badge">{s.stages[x.status]}</span>
                 <br />
@@ -537,35 +557,75 @@ export function Workshop({ u }: { u: s.User }) {
           );
         })}
       </section>
-      {u.role === "owner" && (
-        <details>
-          <summary>Teknisi</summary>
-          <Form
-            title="Tambah teknisi"
-            onSave={async (f) => {
-              await call(s.tech, { name: f.name, active: true });
-              refresh();
-            }}
-          >
-            <Field label="Nama" name="name" />
-          </Form>
-          {b.techs.map((x) => (
-            <Action
-              key={x.id}
-              run={async () => {
-                await call(s.tech, { ...x, active: !x.active });
-                refresh();
-              }}
-            >
-              {x.name} · {x.active ? "Nonaktifkan" : "Aktifkan"}
-            </Action>
-          ))}
-        </details>
-      )}
     </>
   );
 }
 type Detail = Props & { t: s.Ticket };
+// Progres servis: segmented 4 tahap, bisa diklik atau digeser (slider).
+const stageSteps = ["received", "repairing", "ready", "completed"] as const;
+const stageOf = (status: s.Ticket["status"]) =>
+  ["received", "queued"].includes(status)
+    ? "received"
+    : status === "ready"
+      ? "ready"
+      : status === "completed"
+        ? "completed"
+        : "repairing";
+function StageSlider({ t }: { t: s.Ticket }) {
+  const cur = stageOf(t.status);
+  const [sel, setSel] = useState<string>(cur);
+  const allowed = new Set<string>([cur, ...s.next(t)]);
+  const idx = Math.max(0, stageSteps.indexOf(sel as (typeof stageSteps)[number]));
+  const pick = (v: string) => allowed.has(v) && setSel(v);
+  return (
+    <div className="stage-slider">
+      <input type="hidden" name="status" value={sel} />
+      <div className="stage-segments" role="radiogroup" aria-label="Tahap pekerjaan">
+        {stageSteps.map((v, i) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={sel === v}
+            disabled={!allowed.has(v)}
+            className={
+              (i <= idx && stageSteps.includes(sel as never) ? "done " : "") +
+              (sel === v ? "active" : "")
+            }
+            onClick={() => pick(v)}
+          >
+            {s.stages[v]}
+          </button>
+        ))}
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={3}
+        step={1}
+        value={idx}
+        aria-label="Geser tahap pekerjaan"
+        onChange={(e) => pick(stageSteps[+e.target.value])}
+      />
+      {["cancelled", "unrepairable"]
+        .filter((v) => allowed.has(v))
+        .map((v) => (
+          <button
+            key={v}
+            type="button"
+            className={sel === v ? "primary" : ""}
+            onClick={() => pick(v)}
+          >
+            {s.stages[v as s.Ticket["status"]]}
+          </button>
+        ))}
+      {sel === "completed" && !t.sale_id && (
+        <small>Selesai hanya sesudah dilunasi.</small>
+      )}
+    </div>
+  );
+}
+
 function Ticket(props: Detail) {
   const { t, c, b, u, refresh } = props;
   const customer = b.customers.find((r) => r.id === t.customer_id)!;
@@ -573,6 +633,7 @@ function Ticket(props: Detail) {
     link = url + "t/" + t.token;
   const wa = "https://wa.me/" + customer.phone + "?text=";
   const closed = s.terminalStates.includes(t.status);
+  const [label, showLabel] = useState(false);
   const { data, error } = useLoad(() => call(s.events, { id: t.id }));
   return (
     <>
@@ -586,7 +647,7 @@ function Ticket(props: Detail) {
             <h1>
               {t.device} {t.brand} {t.model}
             </h1>
-            <small>Diterima {date(t.created_at)}</small>
+            <small>{t.status === "requested" ? "Diajukan" : "Diterima"} {date(t.created_at)}</small>
             <p>
               <small>Keluhan</small>
               <br />
@@ -603,19 +664,45 @@ function Ticket(props: Detail) {
                 <br />
                 {t.warranty_days} hari
               </p>
-              <p>
-                <small>Nomor seri</small>
-                <br />
-                {t.serial || "—"}
-              </p>
-              <p>
-                <small>Kondisi</small>
-                <br />
-                {t.condition || "—"}
-              </p>
             </div>
           </article>
-          {!closed && (
+          {t.status === "requested" && (
+            <article className="card stack">
+              <h2>Pengajuan dari pelanggan</h2>
+              <p className="muted">
+                Terima untuk menerbitkan nomor tiket resmi, atau tolak
+                pengajuan ini.
+              </p>
+              <div className="row">
+                <button
+                  className="primary"
+                  onClick={async () => {
+                    await call(s.requestDecision, {
+                      id: t.id,
+                      revision: t.revision,
+                      accept: true,
+                    });
+                    refresh();
+                  }}
+                >
+                  Terima pengajuan
+                </button>
+                <button
+                  onClick={async () => {
+                    await call(s.requestDecision, {
+                      id: t.id,
+                      revision: t.revision,
+                      accept: false,
+                    });
+                    refresh();
+                  }}
+                >
+                  Tolak
+                </button>
+              </div>
+            </article>
+          )}
+          {!closed && t.status !== "requested" && (
             <Form
               title="Progres pekerjaan"
               onSave={async (f) => {
@@ -623,19 +710,16 @@ function Ticket(props: Detail) {
                   id: t.id,
                   revision: t.revision,
                   status: f.status as s.Ticket["status"],
-                  ...notes(f),
+                  ...notes(f, t),
                 });
                 refresh();
               }}
             >
-              <select name="status">
-                {[t.status, ...s.next(t)].map((v) => (
-                  <option key={v} value={v}>
-                    {s.stages[v as s.Ticket["status"]]}
-                  </option>
-                ))}
-              </select>
-              <Notes b={b} t={t} />
+              <StageSlider key={t.id + ":" + t.revision} t={t} />
+              <details>
+                <summary>Detail (opsional)</summary>
+                <Notes t={t} />
+              </details>
             </Form>
           )}
           <article className="card">
@@ -685,10 +769,10 @@ function Ticket(props: Detail) {
               </details>
             ))}
           </article>
-          {!closed && !t.sale_id && <Quote {...props} />}
+          {!closed && !t.sale_id && t.status !== "requested" && <Quote {...props} />}
         </div>
         <aside className="stack">
-          {!closed && <Payments {...props} />}
+          {!closed && t.status !== "requested" && <Payments {...props} />}
           <div className="card">
             <h2>Pelacakan pelanggan</h2>
             <section className="paper" style={{ width: u.paper_width + "mm" }}>
@@ -718,6 +802,32 @@ function Ticket(props: Detail) {
               {url}
             </section>
             <button onClick={() => print()}>Cetak nota QR</button>
+            {t.status !== "requested" && (
+              <button
+                onClick={() => {
+                  showLabel(true);
+                  setTimeout(() => {
+                    print();
+                    showLabel(false);
+                  }, 50);
+                }}
+              >
+                Cetak label 58mm
+              </button>
+            )}
+            {label && (
+              <section className="paper label58" style={{ width: "58mm" }}>
+                <b style={{ fontSize: 16 }}>{t.number}</b>
+                <br />
+                {customer.name} · {customer.phone}
+                <br />
+                {t.device} {t.brand} {t.model}
+                <br />
+                {t.complaint}
+                <br />
+                <QRCodeSVG size={96} level="M" marginSize={2} value={link} />
+              </section>
+            )}
             <a
               className="btn"
               href={
@@ -778,12 +888,13 @@ function Quote({ t, refresh }: Detail) {
   return (
     <Form
       title="Penawaran baru"
-      submit="Buat tautan persetujuan"
+      submit="Simpan penawaran"
       onSave={async (f) => {
         await call(s.quote, {
           id: t.id,
           revision: t.revision,
           diagnosis: f.diagnosis,
+          approval: !!f.approval,
           lines,
         });
         refresh();
@@ -813,14 +924,13 @@ function Quote({ t, refresh }: Detail) {
         {data
           ?.filter(
             (p) =>
+              p.usage !== "sale" &&
               p.available &&
               p.active &&
               !p.archived_at &&
               !p.variants.length &&
               !p.modifiers.length &&
-              !lines.some(
-                (l) => "product_id" in l && l.product_id === p.id,
-              ),
+              !lines.some((l) => "product_id" in l && l.product_id === p.id),
           )
           .map((p) => (
             <option key={p.id} value={p.id}>
@@ -903,6 +1013,11 @@ function Quote({ t, refresh }: Detail) {
           </div>
         );
       })}
+      <Field
+        label="Minta persetujuan pelanggan via tautan (opsional)"
+        type="checkbox"
+        name="approval"
+      />
       <b>
         Total{" "}
         {rp(
@@ -980,28 +1095,31 @@ function Payments({ t, u, refresh }: Detail) {
             refresh();
           }}
         >
-          <Field label="Jumlah DP" name="amount" type="number" min={1} />
+          <Field label="DP (Rp)" name="amount" type="number" min={1} />
           {choice}
         </Form>
       )}
       {t.deposit_id && u.permissions.refund && (
-        <Form
-          title="Kembalikan DP"
-          onSave={async (f) => {
-            if (!t.deposit_id) throw new Failure("DP berubah", 422);
-            await call(s.refund, {
-              id: t.id,
-              shift_id: shift.id,
-              deposit_id: t.deposit_id,
-              reason: f.reason,
-              confirmed: true,
-            });
-            refresh();
-          }}
-        >
-          <Field label="Alasan" name="reason" />
-          <Field label="Sudah dikembalikan" type="checkbox" required />
-        </Form>
+        <details>
+          <summary>Kembalikan DP</summary>
+          <Form
+            title="Kembalikan DP"
+            onSave={async (f) => {
+              if (!t.deposit_id) throw new Failure("DP berubah", 422);
+              await call(s.refund, {
+                id: t.id,
+                shift_id: shift.id,
+                deposit_id: t.deposit_id,
+                reason: f.reason,
+                confirmed: true,
+              });
+              refresh();
+            }}
+          >
+            <Field label="Alasan" name="reason" />
+            <Field label="Sudah dikembalikan" type="checkbox" required />
+          </Form>
+        </details>
       )}
       {t.status === "ready" && (
         <Form

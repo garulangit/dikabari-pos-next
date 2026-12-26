@@ -73,6 +73,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           sku: f.sku || null,
           barcode: f.barcode || null,
           kind: f.kind as Product["kind"],
+          usage: f.usage as Product["usage"],
           price: +f.price,
           cost: +f.cost,
           track_stock: !!f.track,
@@ -95,6 +96,14 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           <option value="product">Barang</option>
           <option value="part">Suku cadang</option>
           <option value="service">Jasa</option>
+        </select>
+      </label>
+      <label>
+        Dipakai untuk
+        <select name="usage" defaultValue={p?.usage ?? "both"}>
+          <option value="both">Jual di kasir + pakai di servis</option>
+          <option value="sale">Jual di kasir saja</option>
+          <option value="service">Pakai di servis saja</option>
         </select>
       </label>
       <Field label="Kategori" name="category" defaultValue={p?.category} />

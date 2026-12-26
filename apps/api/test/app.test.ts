@@ -495,6 +495,7 @@ it("takes a private repair through revised quote, approval, reservation, split p
     revision: t.revision,
     lines: [{ product_id, quantity: 1, price: 10000 }],
     diagnosis: "Ganti baterai",
+    approval: true,
   };
   await post("repairs/quote", quote, owner);
   const stale = (await ticket()).approval_token;
@@ -589,6 +590,35 @@ it("takes a private repair through revised quote, approval, reservation, split p
   expect((await track()).status).toBe("cancelled");
   expect((await ticket()).warranty_until).toBeNull();
   expect((await post("products", {}, owner)).result[0].stock).toBe(1);
+  // Pengajuan mandiri pelanggan: masuk requested, diterima jadi nomor resmi.
+  const req = {
+    slug,
+    request_key: crypto.randomUUID(),
+    name: "Budi",
+    phone: "081298765432",
+    device: "Laptop",
+    complaint: "Tidak menyala",
+  };
+  const sent = (await post("public/request", req)).result;
+  expect(sent.status).toBe("requested");
+  expect((await post("public/request", req)).result.token).toBe(sent.token);
+  expect(
+    (await post("public/track", { slug, token: sent.token })).result.status,
+  ).toBe("requested");
+  const pending = (await board()).tickets.find(
+    (x: { token: string }) => x.token === sent.token,
+  );
+  const accepted = (
+    await post(
+      "repairs/request-decision",
+      { id: pending.id, revision: pending.revision, accept: true },
+      owner,
+    )
+  ).result;
+  expect(accepted.number).toMatch(/^SRV-/);
+  expect(
+    (await post("public/track", { slug, token: sent.token })).result.status,
+  ).toBe("received");
 }, 15000);
 it("requires an owner for an unsettled deposit refund and keeps the drawer balanced", async () => {
   const shift = (await post("shifts", {}, owner)).result[0];

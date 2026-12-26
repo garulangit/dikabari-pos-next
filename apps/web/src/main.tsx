@@ -53,13 +53,15 @@ function App() {
     !["/privasi", "/ketentuan", "/forgot-password", "/reset-password"].includes(
       location.pathname,
     ) &&
-    !location.pathname.startsWith("/cek/");
+    !location.pathname.startsWith("/cek/") &&
+    !location.pathname.startsWith("/servis/");
   const landing = !internal && location.pathname === "/";
   return (
     <>
       {!internal &&
         location.pathname !== "/" &&
-        !location.pathname.startsWith("/cek/") && (
+        !location.pathname.startsWith("/cek/") &&
+    !location.pathname.startsWith("/servis/") && (
           <header className="public-header">
             <a href="/">
               <Brand />
@@ -74,7 +76,8 @@ function App() {
             location.pathname,
           ) ? (
           <Recovery />
-        ) : location.pathname.startsWith("/cek/") ? (
+        ) : location.pathname.startsWith("/cek/") ||
+          location.pathname.startsWith("/servis/") ? (
           <Portal />
         ) : user.error ? (
           <button onClick={user.refresh}>Coba lagi · {user.error}</button>
