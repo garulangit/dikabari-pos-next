@@ -1,9 +1,9 @@
 {
-  "name": "DIKABARI POS",
-  "short_name": "Dikabari",
+  "name": "POS Dikabari",
+  "short_name": "POS Dikabari",
   "lang": "id",
   "id": "/login",
-  "description": "Kelola pesanan, pembayaran dan sif toko di DIKABARI POS.",
+  "description": "Kelola pesanan, pembayaran dan sif toko di POS Dikabari.",
   "categories": ["business", "productivity"],
   "start_url": "/login",
   "scope": "/",
