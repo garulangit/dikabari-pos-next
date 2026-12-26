@@ -29,3 +29,11 @@ Layar React mengikuti acuan Laravel pada revisi `19d8ecb`. Lihat
 [keputusan tampilan](DESIGN.md). Pengujian lokal mencakup tiga lebar
 layar dan kedua mode warna. Review lead dan verifikasi perangkat fisik
 masih terbuka. Tidak ada perubahan status staging atau produksi.
+
+## Panduan pengguna
+
+Panduan untuk pemilik, kasir dan superadmin tersedia dalam
+[Markdown](PANDUAN-PENGGUNA.md) dan [PDF](PANDUAN-PENGGUNA.pdf).
+Tangkapan layar berasal dari simulasi lokal dengan data latihan pada
+26 Desember 2026. Staging, printer fisik, transaksi QRIS bank, pengiriman
+WhatsApp dan pemulihan lewat email belum terverifikasi.
