@@ -75,6 +75,13 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
         p.catalog_key === item.catalog_key,
       "Katalog berubah. Tinjau pesanan.",
     );
+    // Tanda pemakaian: kasir hanya item jual, pelunasan servis hanya item servis.
+    check(
+      t ? p.usage !== "sale" : p.usage !== "service",
+      t
+        ? "Item ini ditandai jual di kasir saja, bukan untuk servis."
+        : "Item ini ditandai untuk servis saja, bukan dijual di kasir.",
+    );
     check(
       t || u.role === "owner" || (item.service_price ?? p.price) >= p.price,
       "Harga di bawah katalog memerlukan pemilik.",
@@ -212,14 +219,14 @@ export function sales(app: API) {
       await sql`select id from shifts where merchant_id=${m} and user_id=${u.id} and closed_at is null`;
     check(r, "Buka sif dahulu.");
     const frequent =
-      await sql`select i.product_id from sale_items i join sales a on i.sale_id=a.id and i.merchant_id=a.merchant_id where a.merchant_id=${m} and a.user_id=${u.id} and a.status='completed' group by i.product_id order by sum(i.quantity) desc limit 24`;
+      await sql`select i.product_id from sale_items i join sales a on i.sale_id=a.id and i.merchant_id=a.merchant_id where a.merchant_id=${m} and a.user_id=${u.id} and a.status='completed' and i.product_id is not null group by i.product_id order by sum(i.quantity) desc limit 24`;
     check(c.env.DRAFT_SECRET?.length >= 32, "Kunci draf belum dikonfigurasi.");
     return {
       shift: r.id,
       scope: await digest(
         [c.env.DRAFT_SECRET, m, u.id, u.session_version, r.id].join(":"),
       ),
-      products: await products(sql, m),
+      products: (await products(sql, m)).filter((p) => p.usage !== "service"),
       frequent: frequent.map((f) => f.product_id),
       next_queue: (
         await sql`select coalesce(max(queue_number),0)+1 as n from sales where merchant_id=${m} and (created_at+interval '7 hours')::date=(now()+interval '7 hours')::date`

@@ -45,21 +45,41 @@ export const login = endpoint(
   z.object({ username: text(255).toLowerCase(), password: secret }).strict(),
   ok,
 );
-export const permKeys = ["dashboard","katalog","stok","laporan","servis","diskon","refund"] as const;
+export const permKeys = [
+  "dashboard",
+  "katalog",
+  "stok",
+  "laporan",
+  "servis",
+  "diskon",
+  "refund",
+] as const;
 export type PermKey = (typeof permKeys)[number];
-export const permissions = z.object({
-  dashboard: z.boolean().optional(), katalog: z.boolean().optional(),
-  stok: z.boolean().optional(), laporan: z.boolean().optional(),
-  servis: z.boolean().optional(), diskon: z.boolean().optional(),
-  refund: z.boolean().optional(),
-}).strict().transform((p) => ({
-  dashboard: !!p.dashboard, katalog: !!p.katalog, stok: !!p.stok,
-  laporan: !!p.laporan, servis: !!p.servis, diskon: p.diskon !== false,
-  refund: !!p.refund,
-}));
+export const permissions = z
+  .object({
+    dashboard: z.boolean().optional(),
+    katalog: z.boolean().optional(),
+    stok: z.boolean().optional(),
+    laporan: z.boolean().optional(),
+    servis: z.boolean().optional(),
+    diskon: z.boolean().optional(),
+    refund: z.boolean().optional(),
+  })
+  .strict()
+  .transform((p) => ({
+    dashboard: !!p.dashboard,
+    katalog: !!p.katalog,
+    stok: !!p.stok,
+    laporan: !!p.laporan,
+    servis: !!p.servis,
+    diskon: p.diskon !== false,
+    refund: !!p.refund,
+  }));
 export type Permissions = z.output<typeof permissions>;
 const profile = z.object({
-  permissions: permissions.nullable().transform((p) => p ?? permissions.parse({})),
+  permissions: permissions
+    .nullable()
+    .transform((p) => p ?? permissions.parse({})),
   prevent_negative: z.boolean().nullable(),
   logo: z.string().nullable(),
   id,
@@ -96,7 +116,9 @@ export const staff = endpoint(
       active: z.boolean(),
       email: z.string().nullable(),
       username: z.string().nullable(),
-      permissions: permissions.nullable().transform((p) => p ?? permissions.parse({})),
+      permissions: permissions
+        .nullable()
+        .transform((p) => p ?? permissions.parse({})),
     }),
   ),
 );
@@ -162,6 +184,9 @@ const attrs = z.object({
   description: z.string().max(1000).nullable(),
   category: text(60),
   kind: z.enum(["product", "part", "service"]),
+  // Tanda pemakaian: jual di kasir, pakai di servis, atau dua-duanya.
+  // Default "both" supaya produk lama (sebelum kolom ada) tetap tampil di keduanya.
+  usage: z.enum(["sale", "service", "both"]).default("both"),
   price: money.min(1).max(999999999),
   cost: money.max(999999999),
   flexible_price: z.boolean(),
@@ -474,15 +499,18 @@ export function totals(rows: Report["rows"]) {
     average: done.length ? Math.round(revenue / done.length) : 0,
   };
 }
+// Empat tahap sederhana; status lama tetap diterima demi tiket yang sudah ada.
 export const stages = {
+  requested: "Pengajuan",
+  request_rejected: "Pengajuan ditolak",
   received: "Diterima",
-  queued: "Dalam antrean",
-  inspecting: "Diperiksa",
-  approval: "Menunggu persetujuan",
-  rejected: "Penawaran ditolak",
-  waiting_parts: "Menunggu suku cadang",
-  repairing: "Diperbaiki",
-  testing: "Diuji",
+  queued: "Diterima",
+  inspecting: "Dikerjakan",
+  approval: "Dikerjakan",
+  rejected: "Dikerjakan",
+  waiting_parts: "Dikerjakan",
+  repairing: "Dikerjakan",
+  testing: "Dikerjakan",
   ready: "Siap diambil",
   completed: "Selesai",
   cancelled: "Dibatalkan",
@@ -491,23 +519,24 @@ export const stages = {
 const state = z.enum(
   Object.keys(stages) as [keyof typeof stages, ...(keyof typeof stages)[]],
 );
-export const terminalStates = ["completed", "cancelled", "unrepairable"];
+export const terminalStates = ["completed", "cancelled", "unrepairable", "request_rejected"];
 export function next(t: {
   status: keyof typeof stages;
   sale_id: number | null;
   decision: string | null;
   deposit: number;
 }) {
-  if (terminalStates.includes(t.status)) return [];
+  if (terminalStates.includes(t.status) || t.status === "requested") return [];
   if (t.sale_id) return t.status === "ready" ? ["completed"] : [];
   const map: Record<string, string[]> = {
-    received: ["queued", "inspecting"],
-    queued: ["inspecting"],
-    rejected: ["inspecting"],
-    inspecting: t.decision === "approved" ? ["repairing", "waiting_parts"] : [],
+    received: ["repairing"],
+    queued: ["repairing"],
+    rejected: ["repairing"],
+    inspecting: ["repairing"],
+    approval: ["repairing"],
     waiting_parts: ["repairing"],
-    repairing: ["testing", "ready", "waiting_parts"],
-    testing: ["ready", "repairing"],
+    testing: ["repairing", "ready"],
+    repairing: ["ready"],
     ready: ["repairing"],
   };
   return [
@@ -678,6 +707,8 @@ export const quote = endpoint(
       id,
       revision: id,
       diagnosis: text(1500),
+      // Tautan persetujuan opsional; tanpa ini harga dianggap disepakati di tempat.
+      approval: z.boolean().optional(),
       lines: z.array(quoteLine).min(1).max(50),
     })
     .strict(),
@@ -761,6 +792,36 @@ export const decide = endpoint(
     confirmed: z.literal(true),
   }),
   ok,
+);
+export const publicShop = endpoint(
+  "public/shop",
+  z.object({ slug }).strict(),
+  z.object({
+    shop: z.string(),
+    phone: z.string().nullable(),
+    categories: z.array(z.string()),
+  }),
+);
+// Pengajuan servis mandiri pelanggan lewat QR toko; masuk sebagai status
+// "requested" dan baru jadi tiket resmi setelah merchant menerima.
+export const publicRequest = endpoint(
+  "public/request",
+  z
+    .object({
+      slug,
+      request_key: key,
+      name: text(80),
+      phone,
+      device: text(80),
+      complaint: text(1000),
+    })
+    .strict(),
+  z.object({ number: z.string(), token: z.string(), status: state }),
+);
+export const requestDecision = endpoint(
+  "repairs/request-decision",
+  z.object({ id, revision: id, accept: z.boolean() }).strict(),
+  ok.extend({ number: z.string().nullable() }),
 );
 const email = z.string().email().max(254).toLowerCase();
 export const forgot = endpoint("forgot", z.object({ email }).strict(), ok);

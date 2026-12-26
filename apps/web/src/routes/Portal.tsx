@@ -31,7 +31,9 @@ function TrackingHeader({ shop }: { shop?: string }) {
   );
 }
 function Offer() {
-  const { data, error, refresh } = useLoad(() => call(s.offer, { slug, token }));
+  const { data, error, refresh } = useLoad(() =>
+    call(s.offer, { slug, token }),
+  );
   const [result, set] = useState("");
   if (result)
     return (
@@ -40,7 +42,7 @@ function Offer() {
         <article className="card">
           <Glyph name="circle-check" />
           <h1>{result}</h1>Keputusan Anda sudah tercatat.
-          <a className="btn" href={"/cek/" + slug}>
+          <a className="btn" href={"/servis/" + slug}>
             Cek status servis
           </a>
         </article>
@@ -50,7 +52,11 @@ function Offer() {
     return (
       <>
         <TrackingHeader />
-        {error ? <LoadError error={error} retry={refresh} /> : <Loading label="Memuat penawaran…" />}
+        {error ? (
+          <LoadError error={error} retry={refresh} />
+        ) : (
+          <Loading label="Memuat penawaran…" />
+        )}
       </>
     );
   return (
@@ -79,8 +85,7 @@ function Offer() {
         <h2>Rincian biaya</h2>
         {data.lines.map((l, i) => (
           <p key={i} className="row justify-between">
-            <span>{l.name}</span>{" "}
-            {l.quantity > 1 ? l.quantity + " × " : ""}
+            <span>{l.name}</span> {l.quantity > 1 ? l.quantity + " × " : ""}
             {rp(l.price)}
           </p>
         ))}
@@ -106,6 +111,9 @@ function Offer() {
   );
 }
 function Lookup() {
+  const shop = useLoad(() => call(s.publicShop, { slug }));
+  const [requestKey] = useState(() => crypto.randomUUID());
+  const [sent, setSent] = useState<{ number: string; token: string }>();
   const [input, set] = useState({ number: "", suffix: "" });
   const { data: t, error } = useLoad(
     () =>
@@ -117,16 +125,77 @@ function Lookup() {
     JSON.stringify(input),
   );
   const stage = (v: string) =>
-    v === "received"
+    ["received", "queued"].includes(v)
       ? 0
-      : v === "queued"
-        ? 1
-        : ["ready", "completed"].includes(v)
+      : v === "ready"
+        ? 2
+        : v === "completed"
           ? 3
-          : 2;
+          : v === "requested" || v === "request_rejected"
+            ? -1
+            : 1;
+  if (sent)
+    return (
+      <>
+        <TrackingHeader shop={shop.data?.shop} />
+        <section className="card">
+          <Glyph name="circle-check" />
+          <h1>Pengajuan terkirim</h1>
+          <p className="muted leading-relaxed">
+            Toko akan memeriksa dan menerima pengajuan Anda. Simpan tautan
+            pelacakan ini untuk melihat status dan nomor tiket resmi setelah
+            diterima.
+          </p>
+          <a className="btn primary" href={"/servis/" + slug + "/t/" + sent.token}>
+            Lihat status pengajuan
+          </a>
+        </section>
+      </>
+    );
   return (
     <>
-      <TrackingHeader shop={t?.shop} />
+      <TrackingHeader shop={t?.shop || shop.data?.shop} />
+      {!token && !t && (
+        <section className="card">
+          <div>
+            <h1>Ajukan servis</h1>
+            <p className="muted mt-2 leading-relaxed">
+              Isi data barang Anda, toko akan menerima pengajuan dan memberi
+              nomor tiket resmi.
+            </p>
+          </div>
+          {shop.error ? (
+            <LoadError error={shop.error} retry={shop.refresh} />
+          ) : (
+            <Form
+              submit="Kirim pengajuan"
+              onSave={async (f) => {
+                setSent(
+                  await call(s.publicRequest, {
+                    slug,
+                    request_key: requestKey,
+                    name: f.name,
+                    phone: f.phone,
+                    device: f.device,
+                    complaint: f.complaint,
+                  }),
+                );
+                return "Pengajuan terkirim.";
+              }}
+            >
+              <Field name="name" label="Nama" />
+              <Field name="phone" label="WhatsApp" inputMode="tel" placeholder="08…" />
+              <Field name="device" label="Barang" list="servis-categories" />
+              <datalist id="servis-categories">
+                {(shop.data?.categories || []).map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </datalist>
+              <Field name="complaint" label="Keluhan" />
+            </Form>
+          )}
+        </section>
+      )}
       {!token && !t && (
         <section className="card">
           <div>
@@ -177,7 +246,19 @@ function Lookup() {
             <Glyph name="wrench" />
             {s.stages[t.status]}
           </strong>
-          {!["cancelled", "unrepairable"].includes(t.status) &&
+          {t.status === "requested" && (
+            <p className="muted">
+              Pengajuan menunggu diterima toko. Nomor tiket resmi terbit
+              setelah diterima.
+            </p>
+          )}
+          {t.status === "request_rejected" && (
+            <p className="muted">
+              Pengajuan ditolak toko. Hubungi toko untuk keterangan lebih
+              lanjut.
+            </p>
+          )}
+          {!["cancelled", "unrepairable", "requested", "request_rejected"].includes(t.status) &&
             t.labels.map((l, i) => {
               const time = t.times.find((x) => stage(x.status) === i);
               return (
@@ -215,7 +296,7 @@ function Lookup() {
           {t.public_note && <p>{t.public_note}</p>}
           {t.warranty_until && <b>Garansi hingga {t.warranty_until}</b>}
           {!!t.deposit && <p>DP {rp(t.deposit)}</p>}
-          {!!t.total && (
+          {!!t.total && t.status !== "requested" && (
             <p>
               Biaya {rp(t.total)} ·{" "}
               {t.paid ? "Lunas" : "Sisa " + rp(t.total - (t.deposit || 0))}
@@ -227,7 +308,7 @@ function Lookup() {
             </a>
           )}
           {!token && (
-            <a className="btn" href={"/cek/" + slug}>
+            <a className="btn" href={"/servis/" + slug}>
               Cek tiket lain
             </a>
           )}

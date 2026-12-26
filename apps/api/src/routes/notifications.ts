@@ -17,6 +17,8 @@ export function notifications(app: API) {
         const days = Math.ceil((Date.parse(u.until) - Date.now()) / 86400000);
         if (days <= 7) items.push({ id: "sys-sub", kind: "subscription", title: days < 0 ? "Langganan berakhir" : `Langganan berakhir ${days} hari lagi`, body: "Perpanjang agar kasir tetap bisa dipakai.", created_at: now, read: false });
       }
+      const [req] = await sql`select count(*)::int n from repair_tickets where merchant_id=${m} and status='requested'`;
+      if (req.n) items.push({ id: "sys-repair-request", kind: "repair", title: `${req.n} pengajuan servis masuk`, body: "Buka menu Servis untuk menerima atau menolak pengajuan pelanggan.", created_at: now, read: false });
       const [rep] = await sql`select count(*)::int n from repair_tickets where merchant_id=${m} and status='ready'`;
       if (rep.n) items.push({ id: "sys-repair", kind: "repair", title: `${rep.n} servis siap diambil`, body: "Hubungi pelanggan untuk pengambilan.", created_at: now, read: false });
     }

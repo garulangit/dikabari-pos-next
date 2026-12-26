@@ -3191,3 +3191,12 @@ footer a:hover{color:var(--accent)}
  [data-page="Kasir"] .basket{display:none}
  [data-page="Kasir"] [data-cart="true"] .basket{display:block;position:fixed;inset:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));z-index:35;height:auto;max-height:none;margin:0;border-radius:18px}
 }
+
+/* Progres servis: segmented 4 tahap + slider */
+.stage-slider{display:flex;flex-direction:column;gap:6px}
+.stage-segments{display:flex;background:var(--surface-2,#eef3ee);border:var(--stroke);border-radius:11px;padding:3px;gap:3px}
+.stage-segments button{flex:1;border:0;background:transparent;border-radius:8px;min-height:34px;font-weight:700;font-size:.8rem;color:var(--muted);padding:2px 2px;line-height:1.15}
+.stage-segments button.done{color:var(--accent)}
+.stage-segments button.active{background:var(--brand,#17603a);color:#fff}
+.stage-segments button:disabled{opacity:.45;cursor:not-allowed}
+.stage-slider input[type="range"]{width:100%;accent-color:var(--brand,#17603a);margin:0}

@@ -36,7 +36,7 @@ function GlobalSearch({ tabs, label, navigate, page }: { tabs: string[]; label: 
   useEffect(() => {
     if (!open || q.trim().length < 2) { setProducts([]); setSales([]); return; }
     const t = setTimeout(() => {
-      call(s.catalog, {}).then((all) => setProducts(all.filter((x) => [x.name, x.sku, x.barcode, x.category].join(" ").toLowerCase().includes(q.toLowerCase())).slice(0, 6))).catch(() => setProducts([]));
+      call(s.catalog, {}).then((all) => setProducts(all.filter((x) => x.usage !== "service" && [x.name, x.sku, x.barcode, x.category].join(" ").toLowerCase().includes(q.toLowerCase())).slice(0, 6))).catch(() => setProducts([]));
       call(s.history, { q: q.trim().slice(0, 40) }).then((all) => setSales(all.slice(0, 5))).catch(() => setSales([]));
     }, 250);
     return () => clearTimeout(t);
