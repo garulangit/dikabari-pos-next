@@ -51,7 +51,7 @@ export function Install() {
           </button>
           <dialog ref={guide} aria-labelledby="install-title">
             <div className="card">
-              <h2 id="install-title">Pasang DIKABARI POS</h2>
+              <h2 id="install-title">Pasang POS Dikabari</h2>
               <section>
                 <h3 className="row">
                   <Glyph name="share" size={16} /> iPhone dan iPad
