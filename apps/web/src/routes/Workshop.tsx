@@ -641,9 +641,10 @@ function Ticket(props: Detail) {
           <article className="card">
             <h2>Tagihan {rp(t.total)}</h2>
             <p>{t.diagnosis}</p>
-            {t.lines?.map((l) => (
-              <div key={l.product_id}>
-                {l.name} · {l.quantity} × {rp(l.price)}
+            {t.lines?.map((l, i) => (
+              <div key={i}>
+                {l.name} · {l.product_id ? l.quantity + " × " : ""}
+                {rp(l.price)}
               </div>
             ))}
             {t.approval_token && (
@@ -675,9 +676,10 @@ function Ticket(props: Detail) {
                   Versi {v.version} · {rp(v.snapshot.total)}
                 </summary>
                 {v.snapshot.diagnosis} {v.snapshot.decision}
-                {v.snapshot.lines?.map((l) => (
-                  <p key={l.product_id}>
-                    {l.name} × {l.quantity} · {rp(l.price)}
+                {v.snapshot.lines?.map((l, i) => (
+                  <p key={i}>
+                    {l.name}
+                    {l.product_id ? " × " + l.quantity : ""} · {rp(l.price)}
                   </p>
                 ))}
               </details>
@@ -763,12 +765,15 @@ function Ticket(props: Detail) {
 }
 function Quote({ t, refresh }: Detail) {
   const { data, error } = useLoad(() => call(s.catalog, {}));
-  const [lines, set] = useState(
-    (t.lines || []).map(({ product_id, price, quantity }) => ({
-      product_id,
-      price,
-      quantity,
-    })),
+  type Line =
+    | { product_id: number; price: number; quantity: number }
+    | { name: string; price: number };
+  const [lines, set] = useState<Line[]>(
+    (t.lines || []).map((l) =>
+      l.product_id
+        ? { product_id: l.product_id, price: l.price, quantity: l.quantity }
+        : { name: l.name, price: l.price },
+    ),
   );
   return (
     <Form
@@ -790,6 +795,12 @@ function Quote({ t, refresh }: Detail) {
         defaultValue={t.diagnosis || ""}
       />
       {error}
+      <button
+        type="button"
+        onClick={() => set([...lines, { name: "", price: 0 }])}
+      >
+        + Tambah baris bebas
+      </button>
       <select
         value=""
         onChange={(e) => {
@@ -798,7 +809,7 @@ function Quote({ t, refresh }: Detail) {
             set([...lines, { product_id: p.id, quantity: 1, price: p.price }]);
         }}
       >
-        <option value="">+ Tambah item tanpa opsi</option>
+        <option value="">+ Tambah dari katalog (opsional)</option>
         {data
           ?.filter(
             (p) =>
@@ -807,7 +818,9 @@ function Quote({ t, refresh }: Detail) {
               !p.archived_at &&
               !p.variants.length &&
               !p.modifiers.length &&
-              !lines.some((l) => l.product_id === p.id),
+              !lines.some(
+                (l) => "product_id" in l && l.product_id === p.id,
+              ),
           )
           .map((p) => (
             <option key={p.id} value={p.id}>
@@ -816,6 +829,41 @@ function Quote({ t, refresh }: Detail) {
           ))}
       </select>
       {lines.map((l, i) => {
+        if (!("product_id" in l))
+          return (
+            <div key={i}>
+              <Field
+                label="Nama"
+                value={l.name}
+                onChange={(e) =>
+                  set(
+                    lines.map((x) =>
+                      x === l ? { ...l, name: e.target.value } : x,
+                    ),
+                  )
+                }
+              />
+              <Field
+                label="Harga"
+                type="number"
+                min={0}
+                value={l.price}
+                onChange={(e) =>
+                  set(
+                    lines.map((x) =>
+                      x === l ? { ...l, price: +e.target.value } : x,
+                    ),
+                  )
+                }
+              />
+              <button
+                type="button"
+                onClick={() => set(lines.filter((x) => x !== l))}
+              >
+                Hapus
+              </button>
+            </div>
+          );
         const p = data?.find((p) => p.id === l.product_id);
         return (
           <div key={i}>
@@ -855,7 +903,15 @@ function Quote({ t, refresh }: Detail) {
           </div>
         );
       })}
-      <b>Total {rp(lines.reduce((n, l) => n + l.price * l.quantity, 0))}</b>
+      <b>
+        Total{" "}
+        {rp(
+          lines.reduce(
+            (n, l) => n + l.price * ("quantity" in l ? l.quantity : 1),
+            0,
+          ),
+        )}
+      </b>
     </Form>
   );
 }

@@ -589,17 +589,23 @@ export const intake = endpoint(
     .strict(),
   z.object({ id }),
 );
-const quoteLine = z.object({
-  product_id: id,
-  price: id.max(999999999),
-  quantity: id.max(999),
-});
+const quoteLine = z.union([
+  z.object({
+    product_id: id,
+    price: id.max(999999999),
+    quantity: id.max(999),
+  }),
+  z.object({ name: text(120), price: money.max(999999999) }),
+]);
 const lines = z.array(
-  quoteLine.extend({
-    catalog_key: z.string(),
+  z.object({
+    product_id: id.nullable(),
+    catalog_key: z.string().nullable(),
     name: z.string(),
     kind: z.string(),
     flexible_price: z.boolean(),
+    price: money.max(999999999),
+    quantity: id.max(999),
   }),
 );
 const ticket = device.extend({

@@ -79,7 +79,9 @@ function Offer() {
         <h2>Rincian biaya</h2>
         {data.lines.map((l, i) => (
           <p key={i} className="row justify-between">
-            <span>{l.name}</span> {l.quantity} × {rp(l.price)}
+            <span>{l.name}</span>{" "}
+            {l.quantity > 1 ? l.quantity + " × " : ""}
+            {rp(l.price)}
           </p>
         ))}
         <b>
