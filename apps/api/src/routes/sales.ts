@@ -26,6 +26,7 @@ type Repair = {
   deposit: number;
   method: "cash" | "qris" | null;
   prices: number[];
+  free?: { name: string; price: number }[];
 };
 export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
   const m = u.merchant_id,
@@ -41,15 +42,30 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
   }
   await requireShift(sql, u, d.shift_id);
   await sql`insert into pos_payment_requests(merchant_id,user_id,idempotency_key,request_hash,payload) values(${m},${u.id},${key},${hash},${data}::jsonb)`;
-  const catalog = await products(
-    sql,
-    m,
-    true,
-    t?.id,
-    d.items.map((i) => i.product_id),
-  );
+  const catalog = d.items.length
+    ? await products(
+        sql,
+        m,
+        true,
+        t?.id,
+        d.items.map((i) => i.product_id),
+      )
+    : [];
   let subtotal = 0;
-  const rows = d.items.map((item, i) => {
+  const rows: {
+    merchant_id: number;
+    product_id: number | null;
+    kind: string;
+    track_stock: boolean;
+    name: string;
+    price: number;
+    options: ReturnType<typeof sql.json>;
+    cost: number;
+    note: string | null;
+    quantity: number;
+    created_at: Date;
+    updated_at: Date;
+  }[] = d.items.map((item, i) => {
     const p = catalog.find((x) => x.id === item.product_id);
     check(
       p &&
@@ -93,6 +109,23 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
       updated_at: new Date(),
     };
   });
+  for (const f of t?.free ?? []) {
+    subtotal += f.price;
+    rows.push({
+      merchant_id: m,
+      product_id: null,
+      kind: "service",
+      track_stock: false,
+      name: f.name,
+      price: f.price,
+      options: sql.json([]),
+      cost: 0,
+      note: null,
+      quantity: 1,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+  }
   const total = subtotal - d.discount,
     deposit = t?.deposit ?? 0,
     due = total - deposit;
@@ -133,7 +166,7 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
         sql,
         m,
         u.id,
-        r.product_id,
+        r.product_id!,
         -r.quantity,
         "sale",
         number,

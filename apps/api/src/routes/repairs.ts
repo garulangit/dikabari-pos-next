@@ -220,13 +220,25 @@ export function repairs(app: API) {
   route(app, s.quote, "perm:servis", async (sql, d, u) => {
     const m = enabled(u),
       t = await current(sql, u, d.id, d.revision);
-    check(
-      !t.sale_id &&
-        new Set(d.lines.map((l) => l.product_id)).size === d.lines.length,
+    const catalogIds = d.lines.flatMap((l) =>
+      "product_id" in l ? [l.product_id] : [],
     );
+    check(!t.sale_id && new Set(catalogIds).size === catalogIds.length);
     const catalog = await products(sql, m);
     let total = 0;
     const lines = d.lines.map((l) => {
+      if (!("product_id" in l)) {
+        total += l.price;
+        return {
+          product_id: null,
+          catalog_key: null,
+          name: l.name,
+          kind: "service",
+          flexible_price: true,
+          quantity: 1,
+          price: l.price,
+        };
+      }
       const p = catalog.find((x) => x.id === l.product_id);
       check(
         p && !p.variants.length && !p.modifiers.length,
@@ -334,10 +346,11 @@ export function repairs(app: API) {
       const [dp] =
         await sql`select * from repair_deposits where merchant_id=${m} and ticket_id=${id} and refunded_at is null`;
       check((dp?.amount ?? 0) === t.deposit);
-      const items = t.lines.map((l) => ({
-        product_id: l.product_id,
+      const catalogLines = t.lines.filter((l) => l.product_id);
+      const items = catalogLines.map((l) => ({
+        product_id: l.product_id!,
         quantity: l.quantity,
-        catalog_key: l.catalog_key,
+        catalog_key: l.catalog_key!,
         service_price: l.flexible_price ? l.price : undefined,
         modifiers: [],
       }));
@@ -351,7 +364,10 @@ export function repairs(app: API) {
           total: t.total,
           deposit: t.deposit,
           method: dp?.payment_method ?? null,
-          prices: t.lines.map((l) => l.price),
+          prices: catalogLines.map((l) => l.price),
+          free: t.lines
+            .filter((l) => !l.product_id)
+            .map((l) => ({ name: l.name, price: l.price })),
         },
       );
       if (!t.sale_id) {
@@ -426,6 +442,7 @@ function publicRoutes(app: API) {
     if (yes) {
       const catalog = await products(sql, m);
       for (const l of t.lines) {
+        if (!l.product_id) continue;
         const p = catalog.find((x) => x.id === l.product_id);
         check(
           p &&

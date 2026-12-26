@@ -8,7 +8,8 @@ export async function holds(sql: Tx, m: number, except?: number) {
   const map = new Map<number, number>();
   for (const row of rows)
     for (const line of row.lines ?? [])
-      map.set(line.product_id, (map.get(line.product_id) || 0) + line.quantity);
+      if (line.product_id)
+        map.set(line.product_id, (map.get(line.product_id) || 0) + line.quantity);
   return map;
 }
 export async function products(
