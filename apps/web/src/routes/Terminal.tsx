@@ -2,7 +2,7 @@ import { Glyph } from "../lib/Glyph";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
-import { Field, Form, useLoad, Loading, LoadError } from "../lib/ui";
+import { Field, useLoad, Loading, LoadError } from "../lib/ui";
 import { openDraftStore } from "../lib/drafts";
 import { useViewMode } from "../lib/view";
 import { Receipt, QR, OpenShift } from "./Sales";
@@ -17,15 +17,76 @@ function Options({
   p,
   add,
   cancel,
+  initial,
 }: {
   p: s.Product;
   add: (l: s.Line) => void;
   cancel: () => void;
+  // Baris pesanan yang sedang diubah lewat pensil; kosong = tambah baru.
+  initial?: s.Line;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [variant, setVariant] = useState<number | undefined>(
+    p.variants.length ? (initial?.variant ?? 0) : undefined,
+  );
+  const [picked, setPicked] = useState<Set<string>>(
+    () =>
+      new Set(
+        initial
+          ? initial.modifiers.map((m) => m.group + ":" + m.option)
+          : p.modifiers.flatMap((g, i) =>
+              g.required && !g.multiple ? [i + ":0"] : [],
+            ),
+      ),
+  );
+  const [qty, setQty] = useState(initial?.quantity ?? 1);
+  const [servicePrice, setServicePrice] = useState(
+    initial?.service_price ?? p.price,
+  );
+  const [note, setNote] = useState(initial?.note || "");
+  const [showRecap, setShowRecap] = useState(false);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+  const toggle = (group: number, option: number, multiple: boolean) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      const key = group + ":" + option;
+      if (multiple) {
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+      } else {
+        for (const k of [...next])
+          if (k.startsWith(group + ":")) next.delete(k);
+        next.add(key);
+      }
+      return next;
+    });
+  const clearGroup = (group: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      for (const k of [...next])
+        if (k.startsWith(group + ":")) next.delete(k);
+      return next;
+    });
+  const basePrice = p.flexible_price ? servicePrice || 0 : p.price;
+  const variantDiff =
+    variant !== undefined ? (p.variants[variant]?.price ?? 0) : 0;
+  const recap = p.modifiers.flatMap((g, i) =>
+    g.options.flatMap((o, j) =>
+      picked.has(i + ":" + j)
+        ? [{ group: g.name, name: o.name, price: o.price }]
+        : [],
+    ),
+  );
+  const unit =
+    basePrice + variantDiff + recap.reduce((n, r) => n + r.price, 0);
+  const total = unit * Math.max(1, qty || 1);
+  const missing = p.modifiers.filter(
+    (g, i) =>
+      g.required &&
+      ![...picked].some((k) => k.startsWith(i + ":")),
+  );
   return (
     <dialog
       ref={dialog}
@@ -33,99 +94,223 @@ function Options({
       className="product-options"
       onCancel={cancel}
     >
-      <Form
-        submit="Masukkan"
-        onSave={async (f, data) => {
+      <form
+        className="options-layout"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (missing.length) return;
           add({
             product_id: p.id,
             catalog_key: p.catalog_key,
-            quantity: +f.qty,
-            variant: f.variant ? +f.variant : undefined,
-            service_price: f.price ? +f.price : undefined,
-            note: f.note,
-            modifiers: p.modifiers.flatMap((_, group) =>
-              data
-                .getAll("g" + group)
-                .filter((v) => v !== "")
-                .map((v) => ({ group, option: Number(v) })),
-            ),
+            quantity: Math.min(999, Math.max(1, qty || 1)),
+            variant,
+            service_price: p.flexible_price ? servicePrice : undefined,
+            note: note || undefined,
+            modifiers: [...picked]
+              .map((k) => {
+                const [group, option] = k.split(":").map(Number);
+                return { group, option };
+              })
+              .sort((a, b) => a.group - b.group || a.option - b.option),
           });
         }}
       >
-        <div className="row justify-between">
-          <h2 id="options-title">
-            {p.name} · {rp(p.price)}
-          </h2>
-          <button type="button" aria-label="Tutup" onClick={cancel}>
-            <Glyph name="x" />
-          </button>
-        </div>
-        {p.description && <p className="muted">{p.description}</p>}
-        {p.track_stock && <p className="muted">Stok tersedia {p.stock} unit. Harga varian di bawah adalah harga akhir per item.</p>}
-        {p.variants.length > 0 && (
-          <fieldset>
-            <legend>Varian</legend>
-            {p.variants.map((v, i) => (
-              <label key={i} className="row">
-                <input
-                  name="variant"
-                  type="radio"
-                  value={i}
-                  required
-                  defaultChecked={i === 0}
-                />
-                {v.name}
-                {" · " + rp(p.price + v.price)}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {p.modifiers.map((g, i) => (
-          <fieldset key={i}>
-            <legend>
-              {g.name}
-              {g.required ? " · wajib" : ""}
-            </legend>
-            {!g.multiple && !g.required && (
-              <label className="row">
-                <input type="radio" name={"g" + i} defaultChecked value="" />
-                Tanpa tambahan
-              </label>
-            )}
-            {g.options.map((o, j) => (
-              <label key={j} className="row">
-                <input
-                  name={"g" + i}
-                  type={g.multiple ? "checkbox" : "radio"}
-                  value={j}
-                  required={g.required && !g.multiple}
-                  defaultChecked={g.required && !g.multiple && j === 0}
-                />
-                {o.name}
-                {o.price ? " · tambah " + rp(o.price) : ""}
-              </label>
-            ))}
-          </fieldset>
-        ))}
-        {p.flexible_price && (
+        <div className="options-main">
+          <div className="row justify-between">
+            <h2 id="options-title">{p.name}</h2>
+            <button type="button" aria-label="Tutup" onClick={cancel}>
+              <Glyph name="x" />
+            </button>
+          </div>
+          {p.description && <p className="muted">{p.description}</p>}
+          {p.track_stock && (
+            <p className="muted">
+              Stok tersedia {p.stock} unit. Harga varian di bawah adalah
+              harga akhir per item.
+            </p>
+          )}
+          {p.variants.length > 0 && (
+            <fieldset>
+              <legend>Varian</legend>
+              {p.variants.map((v, i) => (
+                <label key={i} className="row">
+                  <input
+                    name="variant"
+                    type="radio"
+                    value={i}
+                    checked={variant === i}
+                    onChange={() => setVariant(i)}
+                  />
+                  {v.name}
+                  {" · " + rp(p.price + v.price)}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {p.modifiers.map((g, i) => (
+            <fieldset key={i}>
+              <legend>
+                {g.name}
+                {g.required ? " · wajib" : ""}
+              </legend>
+              {!g.multiple && !g.required && (
+                <label className="row">
+                  <input
+                    type="radio"
+                    name={"g" + i}
+                    checked={
+                      ![...picked].some((k) => k.startsWith(i + ":"))
+                    }
+                    onChange={() => clearGroup(i)}
+                  />
+                  Tanpa tambahan
+                </label>
+              )}
+              <div
+                className={
+                  g.options.some((o) => o.image_product_id)
+                    ? "option-tiles"
+                    : undefined
+                }
+              >
+                {g.options.map((o, j) =>
+                  o.image_product_id ? (
+                    <label key={j} className="option-tile">
+                      <input
+                        name={"g" + i}
+                        type={g.multiple ? "checkbox" : "radio"}
+                        value={j}
+                        checked={picked.has(i + ":" + j)}
+                        onChange={() => toggle(i, j, g.multiple)}
+                      />
+                      <img
+                        loading="lazy"
+                        alt=""
+                        crossOrigin="use-credentials"
+                        src={base + "/api/file/products/" + o.image_product_id}
+                      />
+                      <span>{o.name}</span>
+                      <small>{o.price ? "+ " + rp(o.price) : "Gratis"}</small>
+                    </label>
+                  ) : (
+                    <label key={j} className="row">
+                      <input
+                        name={"g" + i}
+                        type={g.multiple ? "checkbox" : "radio"}
+                        value={j}
+                        checked={picked.has(i + ":" + j)}
+                        onChange={() => toggle(i, j, g.multiple)}
+                      />
+                      {o.name}
+                      {o.price ? " · tambah " + rp(o.price) : ""}
+                    </label>
+                  ),
+                )}
+              </div>
+            </fieldset>
+          ))}
+          {p.flexible_price && (
+            <Field
+              type="number"
+              label="Harga jasa"
+              name="price"
+              min={1}
+              value={servicePrice}
+              onChange={(e) => setServicePrice(+e.target.value)}
+            />
+          )}
           <Field
-            type="number"
-            label="Harga jasa"
-            name="price"
-            min={1}
-            defaultValue={p.price}
+            label="Catatan"
+            name="note"
+            required={false}
+            maxLength={150}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
           />
-        )}
-        <Field
-          label="Jumlah"
-          name="qty"
-          type="number"
-          defaultValue={1}
-          min={1}
-          max={999}
-        />
-        <Field label="Catatan" name="note" required={false} maxLength={150} />
-      </Form>
+        </div>
+        <aside className="options-recap" aria-label="Rekap harga">
+          <div className="recap-head">
+            <h3>Rekap</h3>
+            <button
+              type="button"
+              className="recap-toggle"
+              aria-expanded={showRecap}
+              onClick={() => setShowRecap(!showRecap)}
+            >
+              {showRecap ? "Tutup rincian" : "Lihat rincian"}
+            </button>
+          </div>
+          <div className={"recap-details" + (showRecap ? " open" : "")}>
+          <div className="recap-line">
+            <span>{p.name}</span>
+            <b>{rp(basePrice)}</b>
+          </div>
+          {variant !== undefined && p.variants[variant] && (
+            <div className="recap-line">
+              <span>Varian · {p.variants[variant].name}</span>
+              <b>{variantDiff ? "+ " + rp(variantDiff) : rp(0)}</b>
+            </div>
+          )}
+          {recap.map((r, i) => (
+            <div className="recap-line" key={i}>
+              <span>
+                {r.group} · {r.name}
+              </span>
+              <b>{r.price ? "+ " + rp(r.price) : "Gratis"}</b>
+            </div>
+          ))}
+          {!recap.length && (
+            <p className="muted recap-empty">Belum ada pilihan tambahan.</p>
+          )}
+          <div className="recap-line recap-unit">
+            <span>Harga per item</span>
+            <b>{rp(unit)}</b>
+          </div>
+          </div>
+          <div className="recap-qty">
+            <span>Jumlah</span>
+            <div className="row">
+              <button
+                type="button"
+                aria-label="Kurangi jumlah"
+                onClick={() => setQty(Math.max(1, qty - 1))}
+              >
+                −
+              </button>
+              <input
+                aria-label="Jumlah"
+                name="qty"
+                type="number"
+                min={1}
+                max={999}
+                value={qty}
+                onChange={(e) =>
+                  setQty(Math.min(999, Math.max(1, +e.target.value || 1)))
+                }
+              />
+              <button
+                type="button"
+                aria-label="Tambah jumlah"
+                onClick={() => setQty(Math.min(999, qty + 1))}
+              >
+                <Glyph name="plus" size={14} />
+              </button>
+            </div>
+          </div>
+          {missing.length > 0 && (
+            <p role="alert" className="notice">
+              Pilih dulu: {missing.map((g) => g.name).join(", ")}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="primary options-add"
+            disabled={missing.length > 0}
+          >
+            {initial ? "Simpan pilihan" : "Tambahkan"} · {rp(total)}
+          </button>
+        </aside>
+      </form>
     </dialog>
   );
 }
@@ -180,6 +365,7 @@ function Register({
     [busy, lock] = useState(false);
   const [r, show] = useState<s.Receipt>(),
     [p, select] = useState<s.Product>(),
+    [editing, editLine] = useState<number>(),
     [q, search] = useState(""),
     [category, filter] = useState(""),
     
@@ -237,6 +423,29 @@ function Register({
     write({ held, active: { ...active, ...patch } });
   const add = (l: s.Line) => {
     select(undefined);
+    if (editing !== undefined) {
+      const rest = active.items.filter((_, i) => i !== editing);
+      const same = rest.findIndex(
+        (x) =>
+          x.product_id === l.product_id &&
+          x.variant === l.variant &&
+          x.service_price === l.service_price &&
+          (x.note || "") === (l.note || "") &&
+          JSON.stringify(x.modifiers) === JSON.stringify(l.modifiers),
+      );
+      editLine(undefined);
+      void change({
+        items:
+          same >= 0
+            ? rest.map((x, i) =>
+                i === same
+                  ? { ...x, quantity: Math.min(999, x.quantity + l.quantity) }
+                  : x,
+              )
+            : active.items.map((x, i) => (i === editing ? l : x)),
+      });
+      return;
+    }
     const same = active.items.findIndex(
       (x) =>
         x.product_id === l.product_id &&
@@ -260,10 +469,11 @@ function Register({
   // (varian pertama, tanpa tambahan). Kombinasi lain diatur dari
   // panel pesanan lewat tombol Kombinasi, bukan popup saat memilih.
   const pick = (p: s.Product) =>
-    // Produk bergrup template: buka pilihan dulu (bawaan terpilih).
-    // Produk tanpa grup tetap satu ketuk seperti sekarang.
-    p.option_group_ids.length
-      ? select(p)
+    // Menu selera (choose_on_click) dan harga fleksibel membuka pilihan.
+    // Menu biasa langsung masuk pesanan dengan bawaan (ukuran standar,
+    // kemanisan normal); ubah lewat pensil di baris pesanan.
+    p.choose_on_click || p.flexible_price
+      ? (editLine(undefined), select(p))
       : add({
           product_id: p.id,
           catalog_key: p.catalog_key,
@@ -513,7 +723,17 @@ function Register({
           Pesanan · {count} item <strong>{rp(total)}</strong>
         </button>
       </div>
-      {p && <Options p={p} add={add} cancel={() => select(undefined)} />}
+      {p && (
+        <Options
+          p={p}
+          add={add}
+          initial={editing !== undefined ? active.items[editing] : undefined}
+          cancel={() => {
+            select(undefined);
+            editLine(undefined);
+          }}
+        />
+      )}
       <aside className="basket card" id="pesanan">
         <div className="basket-tabs" role="tablist" aria-label="Panel pesanan">
           <button role="tab" aria-selected={tab === "pesanan"} className={tab === "pesanan" ? "primary" : ""} onClick={() => setTab("pesanan")}>
@@ -583,7 +803,7 @@ function Register({
                 const detail = [value?.options.join(", "), l.note, stale ? "Harga/opsi berubah" : ""].filter(Boolean).join(" · ");
                 return (
                   <div key={i} className="order-line" title={detail || undefined}>
-                    <button className="edit-line" aria-label="Kombinasi" title="Kombinasi" onClick={() => product && select(product)}>
+                    <button className="edit-line" aria-label="Ubah pilihan" title="Ubah pilihan (ukuran, kemanisan, topping)" onClick={() => { if (product) { editLine(i); select(product); } }}>
                       <Glyph name="pencil" size={13} />
                     </button>
                     <span className="order-line-name">{product?.name || "Item tidak tersedia"}{detail ? <small>{detail}</small> : null}</span>

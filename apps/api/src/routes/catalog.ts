@@ -31,8 +31,16 @@ export async function products(
         where a.merchant_id=${m} and a.product_id in ${sql(rows.map((r) => r.id))}
         order by a.sort,a.group_id`
     : [];
-  const byProduct = new Map<number, typeof attached>();
-  for (const g of attached)
+  type AttachedGroup = {
+    product_id: number;
+    id: number;
+    name: string;
+    multiple: boolean;
+    required: boolean;
+    options: { name: string; price: number; image_product_id?: number }[];
+  };
+  const byProduct = new Map<number, AttachedGroup[]>();
+  for (const g of attached as AttachedGroup[])
     byProduct.set(g.product_id, [...(byProduct.get(g.product_id) || []), g]);
   return Promise.all(
     rows.map(async (p) => {
@@ -67,6 +75,7 @@ export async function products(
         variants: p.variants || [],
         modifiers,
         option_group_ids: groups.map((g) => g.id),
+        choose_on_click: p.choose_on_click ?? false,
         catalog_key: await digest(key),
         cost: owner ? p.cost : undefined,
       });
@@ -215,6 +224,20 @@ export function catalog(app: API) {
       !d.required || !d.multiple || d.options.length >= 1,
       "Grup wajib perlu pilihan.",
     );
+    const imageIds = [
+      ...new Set(
+        d.options.flatMap((o) =>
+          o.image_product_id ? [o.image_product_id] : [],
+        ),
+      ),
+    ];
+    if (imageIds.length)
+      check(
+        (
+          await sql`select id from products where merchant_id=${m} and id in ${sql(imageIds)} and image is not null`
+        ).length === imageIds.length,
+        "Foto opsi tidak ditemukan.",
+      );
     const [clash] =
       await sql`select id from pos_option_groups where merchant_id=${m} and lower(name)=lower(${d.name}) and id is distinct from ${d.id ?? null}`;
     check(!clash, "Nama grup sudah dipakai.");

@@ -3200,3 +3200,96 @@ footer a:hover{color:var(--accent)}
 .stage-segments button.active{background:var(--brand,#17603a);color:#fff}
 .stage-segments button:disabled{opacity:.45;cursor:not-allowed}
 .stage-slider input[type="range"]{width:100%;accent-color:var(--brand,#17603a);margin:0}
+/* Topping menu selera: kotak-kotak bergambar */
+.product-options:has(.option-tiles){width:min(880px,96vw)}
+.option-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;width:100%}
+.product-options fieldset label.option-tile{flex-direction:column;align-items:stretch;gap:4px;padding:6px;min-height:0;text-align:center}
+.option-tile img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.option-tile span{font-size:12px;line-height:1.25}
+.option-tile small{font-size:11px;opacity:.75}
+
+/* Dialog pilihan = layar pesanan mini: kiri submenu, kanan rekap */
+.product-options{width:min(880px,96vw);padding:0;overflow:hidden}
+.options-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;height:min(92dvh,900px)}
+.options-main{min-height:0;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.options-recap{min-height:0;border-left:var(--stroke);background:var(--surface-2,#f4f7f4);padding:20px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.options-recap h3{margin:0 0 4px;font-size:15px}
+.recap-line{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--border,#e2e8f0)}
+.recap-line span{color:var(--muted)}
+.recap-line b{white-space:nowrap}
+.recap-empty{font-size:12px;margin:2px 0}
+.recap-unit{border-bottom:0;border-top:var(--stroke);margin-top:6px;padding-top:10px;font-size:14px}
+.recap-unit span{color:inherit;font-weight:650}
+.recap-qty{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;font-size:13px}
+.recap-qty input{width:64px;text-align:center}
+.recap-qty button{min-width:38px;min-height:38px}
+.options-add{margin-top:auto;width:100%;min-height:52px;font-size:15px;font-weight:750}
+/* Landscape: kiri submenu, kanan rekap */
+@media (orientation:landscape){
+ .options-layout{grid-template-columns:minmax(0,1fr) minmax(230px,280px)}
+}
+.recap-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.recap-toggle{display:none}
+/* Portrait: submenu di atas bisa digeser, rekap ringkas nempel di bawah */
+@media (orientation:portrait){
+ .options-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:92dvh}
+ .options-main{padding:16px;overflow-y:auto}
+ .options-recap{border-left:0;border-top:var(--stroke);padding:10px 16px calc(10px + env(safe-area-inset-bottom));overflow:visible;gap:6px}
+ .recap-toggle{display:inline-flex;min-height:36px;align-items:center}
+ .recap-details{display:none;overflow-y:auto;max-height:34dvh}
+ .recap-details.open{display:block}
+ .options-add{margin-top:2px}
+}
+.notif-item{display:flex;align-items:flex-start;gap:.5rem;padding:.6rem 0;border-bottom:var(--stroke,1px solid #e5e7eb)}
+.notif-main{flex:1;min-width:0;color:inherit;text-decoration:none}
+.notif-main p{margin:.15rem 0}
+.notif-close{flex:none;width:28px;height:28px;min-width:28px;padding:0!important;border-radius:99px;line-height:1;font-size:1rem;cursor:pointer;background:transparent;color:var(--muted,#64748b)}
+.notif-history{margin-top:.6rem}
+.notif-history-toggle{background:none;border:0;padding:.3rem 0;font-size:.78rem;color:var(--muted,#64748b);cursor:pointer}
+
+/* Perampingan tombol: notifikasi, dialog submenu, panel pesanan.
+   Akar kegedean: aturan global button min-height/min-width 48px menimpa
+   tombol kecil (× notifikasi jadi 28x48, toggle riwayat 48px). */
+.notif-panel{width:min(340px,calc(100vw - 24px));padding:12px 14px;gap:0}
+.notif-panel h3{margin:0 0 4px;font-size:.92rem}
+.notif-panel>p{margin:6px 0;font-size:.85rem}
+.notif-item{gap:6px;padding:8px 0;align-items:center}
+.notif-main strong{font-size:.88rem;line-height:1.3}
+.notif-main p{margin:1px 0;font-size:.8rem;line-height:1.35}
+.notif-main small{font-size:.7rem}
+.notif-panel .notif-close{flex:none;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:99px;font-size:1rem;line-height:1}
+.notif-history{margin-top:4px}
+.notif-panel .notif-history-toggle{min-height:32px;padding:4px 0;border:0;font-size:.76rem}
+/* Dialog submenu */
+.options-main{padding:14px;gap:10px}
+.options-recap{padding:14px;gap:6px}
+.product-options h2{font-size:16px;margin:0}
+.product-options button[aria-label="Tutup"]{min-width:36px;min-height:36px;width:36px;height:36px;padding:0}
+.product-options legend{margin-bottom:6px;font-size:.9rem}
+.product-options fieldset{gap:6px}
+.product-options fieldset label{min-height:38px;padding:0 10px;font-size:.88rem;border-radius:10px}
+.option-tiles{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.recap-line{padding:3px 0;font-size:12.5px}
+.recap-unit{margin-top:4px;padding-top:8px;font-size:13.5px}
+.recap-qty button{min-width:34px;min-height:34px;width:34px;height:34px;padding:0}
+.recap-qty input{width:56px;min-height:36px;height:36px;padding:0 6px}
+.options-add{min-height:46px;font-size:14px}
+@media (orientation:portrait){
+ .options-main{padding:12px}
+ .options-recap{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+ .recap-toggle{min-height:32px;padding:0 10px;font-size:.8rem}
+}
+/* Panel pesanan: pangkas seperlunya, tombol utama tetap menonjol */
+[data-page="Kasir"] .basket{padding:8px}
+[data-page="Kasir"] .basket-tabs>button[role="tab"]{min-height:32px}
+[data-page="Kasir"] .queue-chip{padding:4px 8px}
+[data-page="Kasir"] .basket-controls .cart-actions>*{min-height:32px;height:32px}
+[data-page="Kasir"] .basket-controls .hold-btn{flex-basis:38px;width:38px}
+[data-page="Kasir"] .basket-controls label input{min-height:32px;height:32px}
+[data-page="Kasir"] .basket-controls .checkout{min-height:44px}
+.held-item{padding:8px;gap:6px}
+.held-item .row button{min-height:36px}
+.notif-main{display:block}
+.notif-main strong{display:block}
+.notif-main small{display:block;margin-top:1px}
+.notif-panel a.notif-main,.notif-panel div.notif-main{display:block}

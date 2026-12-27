@@ -93,6 +93,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           active: !!f.active,
           available: !!f.available,
           flexible_price: !!f.flex,
+          choose_on_click: !!f.selera,
           variants,
           modifiers: groups,
           option_group_ids: attached,
@@ -192,6 +193,12 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           defaultChecked={p?.flexible_price}
           label="Harga jasa fleksibel"
         />
+        <Field
+          type="checkbox"
+          name="selera"
+          defaultChecked={p?.choose_on_click}
+          label="Menu selera — ketuk di kasir langsung memilih (mis. topping). Tanpa centang, menu langsung masuk pesanan dengan bawaan dan pilihan diubah lewat pensil di pesanan."
+        />
       </section>
       <section className="card product-photo">
         <h2>Foto item</h2>
@@ -204,11 +211,12 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
         />
         {p?.image && <Field type="checkbox" name="remove" label="Lepas foto" />}
       </section>
-      <h3>Grup Pilihan untuk produk ini</h3>
+      <h3>Submenu produk ini (checklist)</h3>
       <p className="muted">
-        Grup dibuat sekali di tab Grup Pilihan (Ukuran, Kemanisan, Level,
-        Topping), lalu ditempel di sini. Topping baru cukup ditambah di
-        grupnya, semua produk yang menempel ikut berubah.
+        Centang submenu yang berlaku untuk menu ini saja — topping seblak
+        tidak akan muncul di menu lain yang tidak mencentangnya. Grup
+        dibuat sekali di tab Grup Pilihan; topping baru cukup ditambah di
+        grupnya, semua menu yang mencentang ikut berubah.
       </p>
       {templates.error ? (
         <LoadError error={templates.error} retry={templates.refresh} />

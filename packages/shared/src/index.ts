@@ -182,7 +182,15 @@ const options = z
   .max(12);
 // Grup topping usaha nyata bisa puluhan opsi (mis. topping seblak).
 const groupOptions = z
-  .array(z.object({ name: text(40), price: money.max(9999999) }))
+  .array(
+    z.object({
+      name: text(40),
+      price: money.max(9999999),
+      // Foto opsi (mis. topping): produk berfoto milik usaha yang sama,
+      // ditampilkan kotak-kotak bergambar di dialog pilihan kasir.
+      image_product_id: id.optional(),
+    }),
+  )
   .max(48);
 const attrs = z.object({
   name: text(120),
@@ -192,6 +200,10 @@ const attrs = z.object({
   // Tanda pemakaian: jual di kasir, pakai di servis, atau dua-duanya.
   // Default "both" supaya produk lama (sebelum kolom ada) tetap tampil di keduanya.
   usage: z.enum(["sale", "service", "both"]).default("both"),
+  // Menu selera: ketuk di kasir langsung membuka pilihan (topping dll).
+  // Menu biasa (false) langsung masuk pesanan dengan bawaan; pilihan
+  // diubah lewat ikon pensil di baris pesanan.
+  choose_on_click: z.boolean().default(false),
   price: money.min(1).max(999999999),
   cost: money.max(999999999),
   flexible_price: z.boolean(),
@@ -921,7 +933,12 @@ export const notifications = endpoint(
 );
 export const notificationsRead = endpoint(
   "notifications/read",
-  z.object({ ids: z.array(id).max(100) }).strict(),
+  z
+    .object({
+      ids: z.array(id).max(100).default([]),
+      keys: z.array(z.string().max(80)).max(100).default([]),
+    })
+    .strict(),
   ok,
 );
 export const notify = endpoint(
