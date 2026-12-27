@@ -12,6 +12,7 @@ export type Env = {
   FILES: R2Bucket;
   APP_ENV: string;
   WEB_ORIGIN: string;
+  CLOUD_SIGNAL_TOKEN?: string;
 };
 export type Tx = postgres.TransactionSql;
 export function connect(env: Env) {

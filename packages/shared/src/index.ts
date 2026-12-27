@@ -101,6 +101,7 @@ const profile = z.object({
 export type User = z.output<typeof profile>;
 export const me = endpoint("me", empty, profile);
 export const logout = endpoint("logout", empty, ok);
+export const heartbeat = endpoint("heartbeat", empty, ok);
 export const change = endpoint(
   "password",
   z.object({ current: secret, password }).strict(),

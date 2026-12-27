@@ -4,7 +4,7 @@ import { Brand } from "./lib/Shell";
 import { Portal } from "./routes/Portal";
 import { Login, Workspace, Recovery } from "./routes/Account";
 import { call, Failure } from "./lib/api";
-import { me } from "@pos/shared";
+import { heartbeat, me } from "@pos/shared";
 import { useLoad, Loading } from "./lib/ui";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -48,6 +48,16 @@ function App() {
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!user.data || !user.data.merchant_id) return;
+    const beat = () => {
+      if (document.visibilityState === "visible")
+        call(heartbeat, {}).catch(() => undefined);
+    };
+    beat();
+    const timer = setInterval(beat, 60000);
+    return () => clearInterval(timer);
+  }, [user.data]);
   const internal =
     !!user.data &&
     !["/privasi", "/ketentuan", "/forgot-password", "/reset-password"].includes(

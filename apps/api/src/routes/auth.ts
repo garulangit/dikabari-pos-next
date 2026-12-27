@@ -120,6 +120,22 @@ export function auth(app: API) {
     return { ok: true };
   });
   route(app, s.me, "account", async (_, __, u) => u);
+  route(app, s.heartbeat, "shop", async (_, __, u, c) => {
+    const signalToken = c.env.CLOUD_SIGNAL_TOKEN;
+    if (signalToken && signalToken.length >= 32) {
+      const send = fetch("https://cloud.dikabari.my.id/api/signal/pos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + signalToken,
+        },
+        body: JSON.stringify({ account: String(u.merchant_id), time: Date.now() }),
+        signal: AbortSignal.timeout(3000),
+      }).then(() => undefined).catch(() => undefined);
+      try { c.executionCtx.waitUntil(send); } catch { await send; }
+    }
+    return { ok: true };
+  });
   route(app, s.logout, "account", async (sql, _, u, c) => {
     await sql`delete from pos_sessions where token_hash=${await digest(getCookie(c, cookie) || "")} and user_id=${u.id}`;
     deleteCookie(c, cookie, { path: "/", secure: true });
