@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
+import "./display.css";
+import "./register.css";
 document.documentElement.dataset.layout = "side";
 document.addEventListener("invalid", (e) => {
   const el = e.target as HTMLInputElement;

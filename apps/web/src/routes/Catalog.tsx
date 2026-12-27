@@ -610,6 +610,7 @@ export function Catalog({
                 </span>
                 <span>
                   {p.stock} unit<small>Batas {p.low_stock_threshold}</small>
+                  {p.held > 0 && <small>Tersedia {p.stock - p.held}</small>}
                 </span>
                 <b>Kelola stok</b>
                 <Glyph name="chevron-right" size={16} />
@@ -736,6 +737,7 @@ export function Catalog({
                 ) : (
                   "Tidak dilacak"
                 )}
+                {p.track_stock && p.held > 0 && <small className="block">Tersedia {p.stock - p.held}</small>}
               </span>
               <span>
                 <span className="badge">

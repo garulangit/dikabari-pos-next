@@ -526,22 +526,26 @@ export function Workspace({
   const [page, setPage] = useState(
     fromHash() || (admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun"),
   );
-  const go = (id: string) => {
+  const [query, setQuery] = useState("");
+  const [receiptQuery, setReceiptQuery] = useState("");
+  const go = (id: string, term = "") => {
+    setQuery(id === "Kasir" ? term : "");
+    setReceiptQuery(id === "Riwayat" ? term : "");
     setPage(id);
     const slug = Object.keys(pages).find((k) => pages[k] === id);
     if (slug) history.replaceState(null, "", "#/" + slug);
   };
   useEffect(() => {
-    const onHash = () => { const p = fromHash(); if (p) setPage(p); };
+    const onHash = () => { const p = fromHash(); if (p) { setQuery(""); setReceiptQuery(""); setPage(p); } };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
   return (
-    <Shell u={u} page={page} go={go} connection={connection}>
+    <Shell query={query} setQuery={setQuery} u={u} page={page} go={go} connection={connection}>
       {page === "Platform" && <Admin />}
-      {page === "Kasir" && <Terminal go={go} u={u} />}
+      {page === "Kasir" && <Terminal query={query} go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
-      {page === "Riwayat" && <History go={go} u={u} />}
+      {page === "Riwayat" && <History key={receiptQuery} query={receiptQuery} go={go} u={u} />}
       {page === "Servis" && <Workshop u={u} />}
       {(page === "Dashboard" || page === "Laporan") && (
         <Reports dashboard={page === "Dashboard"} go={go} />

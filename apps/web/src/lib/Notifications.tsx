@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import * as s from "@pos/shared";
 import { call, date } from "./api";
 import { Glyph } from "./Glyph";
@@ -21,37 +21,74 @@ export function Notifications() {
   const [data, set] = useState<{ unread: number; items: Item[] }>();
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState(false);
-  const load = () =>
-    call(s.notifications, {})
-      .then(set)
-      .catch(() => set(undefined));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const bell = useRef<HTMLButtonElement>(null);
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const result = await call(s.notifications, {});
+      if (id === request.current) {
+        set(result);
+        setError("");
+      }
+    } catch {
+      if (id === request.current) setError("Notifikasi gagal dimuat.");
+    }
+  }, []);
   useEffect(() => {
     void load();
-    const t = setInterval(load, 60000);
-    return () => clearInterval(t);
-  }, []);
+    const timer = setInterval(load, 60000);
+    return () => {
+      request.current++;
+      clearInterval(timer);
+    };
+  }, [load]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        bell.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   const view = data ?? { unread: 0, items: [] };
   const active = view.items.filter((x) => !x.read);
   const done = view.items.filter((x) => x.read);
   // Tandai terbaca: hilang dari daftar aktif, pindah ke riwayat.
-  // Optimistis di layar dulu, lalu simpan ke server.
-  const markRead = (x: Item) => {
-    set((prev) =>
-      prev
-        ? {
-            unread: Math.max(0, prev.unread - (x.read ? 0 : 1)),
-            items: prev.items.map((y) =>
-              y.id === x.id ? { ...y, read: true } : y,
-            ),
-          }
-        : prev,
-    );
+  const markRead = async (x: Item) => {
+    if (saving) return;
+    setSaving(true);
     const payload = /^\d+$/.test(x.id)
       ? { ids: [Number(x.id)], keys: [] }
       : { ids: [], keys: [x.id] };
-    void call(s.notificationsRead, payload)
-      .then(load)
-      .catch(() => void load());
+    try {
+      await call(s.notificationsRead, payload);
+      set(
+        (prev) =>
+          prev && {
+            unread: Math.max(0, prev.unread - 1),
+            items: prev.items.map((y) => (y.id === x.id ? { ...y, read: true } : y)),
+          },
+      );
+      await load();
+    } catch {
+      setError("Gagal menandai notifikasi. Silakan coba tutup lagi.");
+    } finally {
+      setSaving(false);
+    }
   };
   const renderItem = (x: Item, closable: boolean) => {
     const target = targets[x.kind];
@@ -83,6 +120,7 @@ export function Notifications() {
           <button
             type="button"
             className="notif-close"
+            disabled={saving}
             aria-label={`Tutup notifikasi: ${x.title}`}
             onClick={() => markRead(x)}
           >
@@ -93,28 +131,31 @@ export function Notifications() {
     );
   };
   return (
-    <div className="notif-wrap">
+    <div className="notif-wrap" ref={wrap}>
       <button
         className="mode-toggle"
+        ref={bell}
         aria-expanded={open}
         aria-label={`Notifikasi${view.unread ? `, ${view.unread} belum dibaca` : ""}`}
         onClick={() => setOpen(!open)}
       >
         <Glyph name="bell" />
         {view.unread > 0 && (
-          <span className="notif-badge">
-            {view.unread > 9 ? "9+" : view.unread}
-          </span>
+          <span className="notif-badge">{view.unread > 9 ? "9+" : view.unread}</span>
         )}
       </button>
       {open && (
         <div className="notif-panel card">
           <h3>Notifikasi</h3>
-          {active.length ? (
-            active.map((x) => renderItem(x, true))
-          ) : (
-            <p className="muted">Tidak ada notifikasi baru.</p>
+          {error && (
+            <div role="alert" className="notice">
+              {error} <button onClick={load}>Muat ulang</button>
+            </div>
           )}
+          {!data && !error && <p role="status">Memuat…</p>}
+          {active.length
+            ? active.map((x) => renderItem(x, true))
+            : data && !error && <p className="muted">Tidak ada notifikasi baru.</p>}
           {done.length > 0 && (
             <div className="notif-history">
               <button
