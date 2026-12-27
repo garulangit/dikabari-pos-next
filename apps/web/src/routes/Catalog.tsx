@@ -9,9 +9,11 @@ type Choices = Product["variants"];
 function ChoicesEditor({
   choices,
   set,
+  max = 12,
 }: {
   choices: Choices;
   set: (a: Choices) => void;
+  max?: number;
 }) {
   return (
     <>
@@ -50,7 +52,7 @@ function ChoicesEditor({
       ))}
       <button
         type="button"
-        disabled={choices.length >= 12}
+        disabled={choices.length >= max}
         onClick={() => set([...choices, { name: "", price: 0 }])}
       >
         + Pilihan
@@ -253,6 +255,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
               onChange={(e) => update({ multiple: e.target.checked })}
             />
             <ChoicesEditor
+              max={48}
               choices={g.options}
               set={(options) => update({ options })}
             />
@@ -319,7 +322,7 @@ function GroupEdit({
         Harga di bawah adalah selisih dari harga dasar produk. Pilihan
         pertama jadi bawaan kasir untuk grup wajib pilih satu.
       </p>
-      <ChoicesEditor choices={options} set={set} />
+      <ChoicesEditor choices={options} set={set} max={48} />
     </Form>
   );
 }

@@ -180,6 +180,10 @@ const distinct = (a: { name: string }[]) =>
 const options = z
   .array(z.object({ name: text(40), price: money.max(9999999) }))
   .max(12);
+// Grup topping usaha nyata bisa puluhan opsi (mis. topping seblak).
+const groupOptions = z
+  .array(z.object({ name: text(40), price: money.max(9999999) }))
+  .max(48);
 const attrs = z.object({
   name: text(120),
   description: z.string().max(1000).nullable(),
@@ -206,7 +210,7 @@ const attrs = z.object({
         // Grup wajib (mis. Ukuran/Kemanisan/Level): kasir harus memilih
         // sebelum item masuk pesanan. Grup lama tanpa tanda = opsional.
         required: z.boolean().default(false),
-        options: options.min(1).refine(distinct),
+        options: groupOptions.min(1).refine(distinct),
       }),
     )
     .max(8)
@@ -274,7 +278,7 @@ export const optionGroup = z.object({
   name: text(40),
   multiple: z.boolean(),
   required: z.boolean(),
-  options: options.min(1).refine(distinct),
+  options: groupOptions.min(1).refine(distinct),
   product_count: money,
 });
 export type OptionGroup = z.output<typeof optionGroup>;
@@ -291,7 +295,7 @@ export const saveOptionGroup = endpoint(
       name: text(40),
       multiple: z.boolean(),
       required: z.boolean(),
-      options: options.min(1).refine(distinct),
+      options: groupOptions.min(1).refine(distinct),
     })
     .strict(),
   z.object({ id }),
@@ -315,7 +319,7 @@ export const line = z
     variant: money.max(11).optional(),
     service_price: id.max(999999999).optional(),
     modifiers: z
-      .array(z.object({ group: money.max(7), option: money.max(11) }).strict())
+      .array(z.object({ group: money.max(7), option: money.max(47) }).strict())
       .max(96),
     note: z.string().max(150).optional(),
   })
