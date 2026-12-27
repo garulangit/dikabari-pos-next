@@ -51,7 +51,7 @@ it("grup wajib harus dipilih, topping boleh banyak, harga = dasar + selisih", ()
       { name: "Kemanisan", multiple: false, required: true, options: [{ name: "Normal", price: 0 }, { name: "Less Sugar", price: 0 }] },
       { name: "Topping", multiple: true, required: false, options: [{ name: "Extra Shot", price: 8000 }, { name: "Jelly", price: 3000 }] },
     ],
-  } as Product;
+  } as unknown as Product;
   const l = { product_id: 1, catalog_key: "", quantity: 1, modifiers: [] as { group: number; option: number }[] };
   // Tanpa pilihan wajib: ditolak.
   expect(price(p, l)).toBeNull();
