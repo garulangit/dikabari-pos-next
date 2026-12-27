@@ -84,7 +84,8 @@ export async function serve() {
         await click("Mode gelap");
         await click("Pengaturan");
         await click("Tampilan");
-        await click("Tab tengah");
+        await click("Dua kolom");
+        await click("Baris");
         await page.locator('[data-menu="Servis"]').click();
         await page
           .getByRole("button", { name: /Dibatalkan/ })
@@ -93,10 +94,14 @@ export async function serve() {
         await page.locator(".paper svg").waitFor();
         await page.reload();
         await page.locator('[data-menu="Kasir"]').click();
-        await page.locator(".jump").waitFor();
-        expect(await page.locator("html").getAttribute("data-layout")).toBe(
-          "tabs",
-        );
+        await page.locator('.terminal[data-layout-mode="bottom"] .shelf.list').waitFor();
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page.locator('.terminal[data-layout-mode="columns"] .shelf.list').waitFor();
+        await page.locator('[data-menu="Akun"]').click();
+        await click("Tampilan");
+        await click("Menu di bawah");
+        await page.locator('[data-menu="Kasir"]').click();
+        await page.locator('.terminal[data-layout-mode="bottom"] .jump').waitFor();
         expect(await page.locator("html").getAttribute("data-theme")).toBe(
           "dark",
         );
