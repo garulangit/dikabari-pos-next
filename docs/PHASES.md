@@ -29,3 +29,7 @@ Layar React mengikuti acuan Laravel pada revisi `19d8ecb`. Lihat
 [keputusan tampilan](DESIGN.md). Pengujian lokal mencakup tiga lebar
 layar dan kedua mode warna. Review lead dan verifikasi perangkat fisik
 masih terbuka. Tidak ada perubahan status staging atau produksi.
+
+## Pengaturan Tampilan · Fase 2
+
+- 🧪 `feat/tampilan` dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Dua susunan kasir dan mode katalog tersimpan di perangkat. Perbaikan audit, tes, dan [bukti layar lokal](AUDIT-LOG.md#fase-2-pengaturan-tampilan) siap untuk ditinjau pemilik.

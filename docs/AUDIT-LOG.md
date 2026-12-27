@@ -65,3 +65,44 @@ CI fase 6 sukses 51723957284. Jalankan npm ci --no-fund, npm audit, npm run type
 - Local dan test tidak menggunakan akun Cloudflare atau Supabase. Belum ada pengesahan skema live, jaringan staging, provider email, widget sungguhan, perangkat POS atau cutover. Lihat STAGING.md. Tidak ada main pada remote awal. GitHub menjadikan branch rebuild sebagai HEAD awal.
 - UI menyebut kasir, database memakai cashier. Uang dan aturan DP mengikuti kode layanan lama. Periode memakai WIB, penyimpanan UTC. Sesi baru berlaku 12 jam dan penggantian password meminta login ulang. Gambar diunggah utuh maksimal 2 MB, belum ada pembuatan thumbnail server 320 px atau penghapusan metadata otomatis. Ukur dampak katalog besar. Gunakan foto uji tanpa informasi sensitif di metadata.
 - Antrean servis dan laporan menarik data dalam memori. Mutasi dan pembacaan privat mengunci merchant untuk konsistensi. Uji volume realistis, biaya bcrypt dan batas cron sebelum memperluas akses. Periksa bahasa dan tampilan terhadap perangkat asli. Halaman hukum masih draf. Bukti lokal dan CI tidak membuktikan kesetaraan semua jalur Laravel.
+
+## Fase 2 Pengaturan Tampilan
+
+Branch `feat/tampilan` berasal dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Cakupan mengikuti temuan audit Fase 1 yang bisa diperbaiki di tampilan dan perangkat uji. Daftar persetujuan per temuan tidak tersedia terpisah.
+
+### Keputusan tampilan
+
+- Kasir dan pemilik bisa membuka Pengaturan → Tampilan. Pilihan susunan di `pos-register-layout` dan pilihan katalog di kunci lama `pos-view` berlaku pada profil browser dan origin yang sama. Keduanya tersimpan di localStorage. Pilihan Kotak atau Baris berlaku juga di Produk dan Stok. Pemilih di header dan CSS tab navigasi lama sudah dihapus.
+- Sebelum pengguna memilih, orientasi tegak memakai Menu di bawah, sedangkan orientasi mendatar dengan lebar minimal 640 px memakai Dua kolom. Di bawah 640 px susunan selalu menumpuk agar harga dan tombol tetap terbaca. Pilihan Dua kolom tetap tersimpan dan kembali berlaku saat ruang mencukupi.
+- Menu di bawah menampilkan ringkasan pesanan yang dapat digulir dan tombol dengan jumlah item serta total. Ketuk item untuk menyunting, atau ketuk Pesanan untuk membuka kontrol lengkap. Dua kolom menempatkan kontrol tersebut di kanan. Posisi tombol Bayar tetap saat daftar digulir.
+
+### Tindak lanjut audit
+
+- **P1** — Kartu Produk dan Stok mode Kotak mendapat grid tersendiri. Pada HP mendatar, daftar pesanan mendapat ruang gulir dan antrean ringkas. Submenu, rekap dan status pilihan menggunakan warna tema. CSV hanya aktif jika laporan untuk rentang yang sedang dipilih berhasil dimuat.
+- **P2** — Label tren harian dan jam tetap terbaca. Kasir, dialog dan pencarian memakai stok tersedia setelah reservasi. Produk dan Stok tetap menunjukkan stok fisik, disertai keterangan tersedia saat ada reservasi. Grup wajib pilihan jamak tanpa nilai awal membuka dialog. Nomor struk masuk ke kolom pencarian Transaksi dan tidak terbawa kembali ke Kasir. Hasil pencarian lama diabaikan, kesalahan parsial dan kegagalan notifikasi terlihat. Panel dibatasi sesuai layar. Tombol jumlah, favorit dan pengurangan mendapat area sentuh lebih besar. Jumlah di luar 1–999 ditolak di formulir dan penggabungan yang mencapai batas memberi tahu jumlah yang tidak masuk.
+- **P3** — Dialog pilihan mengikuti tinggi isi. Panel notifikasi dapat ditutup dengan Escape atau ketukan di luar. Aturan tata letak Kasir dipisahkan dari CSS lama. Pemilihan bawaan memakai fungsi bersama dan penambahan serta penyuntingan memakai satu jalur penggabungan. Perhitungan harga dan mekanisme pembayaran tidak diubah.
+- **Perangkat uji** — Pengujian awal menemukan penunjuk tombol lama serta data uji kasir yang belum memiliki izin servis untuk skenario servis. Perangkat uji kini memakai tombol saat ini, izin eksplisit pada akun uji dan migrasi 009/010 yang sudah ada di PostgreSQL sementara. Tidak ada perubahan izin pengguna aplikasi, API, kontrak bersama, skema grup, migrasi baru, dependensi, mode offline atau mutasi stok.
+
+### Bukti lokal
+
+| Perintah | Hasil |
+| --- | --- |
+| `npm run typecheck` dan `npm run lint` | Lulus, tanpa kesalahan tipe atau peringatan ESLint |
+| `npm test` | 14 tes API dan 4 tes web lulus |
+| `npm run build` | Web Vite dan API Wrangler dry-run lulus |
+| `POS_TEST_BROWSER=/usr/bin/chromium npm test -w apps/api` | 16 tes lulus, termasuk pemulihan draf, Hold, respons pembayaran hilang, struk dan pergantian susunan setelah rotasi |
+| `POS_TEST_BROWSER=/usr/bin/chromium node apps/web/test/display.mjs` | Lima ukuran utama, masing-masing dengan dua pilihan susunan, penyimpanan setelah muat ulang, 13 baris pesanan, submenu wajib, kegagalan 503, pemulihan CSV, pencarian struk dan notifikasi |
+
+Untuk membuat ulang screenshot, jalankan build lalu tambahkan `POS_SCREENSHOT_DIR=/tmp/bukti-tampilan` pada perintah terakhir. Skrip menyajikan build web dari disk dengan data, respons API dan ilustrasi produk simulasi. Tes API terpisah memakai Worker, Hyperdrive dan R2 lokal dengan PostgreSQL sementara.
+
+| Layar | Bukti Kasir | Pengaturan |
+| --- | --- | --- |
+| HP tegak | [390 × 844](bukti-tampilan/kasir-390x844.png) | [Tampilan](bukti-tampilan/tampilan-390x844.png) |
+| HP mendatar | [844 × 390](bukti-tampilan/kasir-844x390.png) | [Tampilan](bukti-tampilan/tampilan-844x390.png) |
+| Tablet tegak | [768 × 1024](bukti-tampilan/kasir-768x1024.png) | [Tampilan](bukti-tampilan/tampilan-768x1024.png) |
+| Tablet mendatar | [1024 × 768](bukti-tampilan/kasir-1024x768.png) | [Tampilan](bukti-tampilan/tampilan-1024x768.png) |
+| Desktop | [1440 × 900](bukti-tampilan/kasir-1440x900.png) | [Tampilan](bukti-tampilan/tampilan-1440x900.png) |
+
+Bukti tambahan mencakup [pesanan terbuka](bukti-tampilan/pesanan-390x844.png), [mode Baris](bukti-tampilan/baris-390x844.png) dan [submenu gelap](bukti-tampilan/submenu-gelap-844x390.png). Ukuran tambahan yang diperiksa dengan skenario sama adalah 320 × 640, 360 × 800, 667 × 375, 1024 × 1366 dan 1280 × 720. Pemeriksaan ulang di 320 px memastikan total pesanan tidak terpisah ke dua baris.
+
+Validasi menggunakan Chromium lokal. Perangkat fisik dan Safari belum diuji. Workflow CI hanya otomatis berjalan saat push ke `fase/**`, `rebuild/**` atau pada pull request. Tidak ada merge, deploy, akses ke produksi, DNS atau akun layanan.
