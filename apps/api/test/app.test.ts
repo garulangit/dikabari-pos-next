@@ -36,6 +36,18 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.unsafe(
+    readFileSync(
+      "../../packages/db/migrations/003_notifications.sql",
+      "utf8",
+    ),
+  );
+  await db.unsafe(
+    readFileSync(
+      "../../packages/db/migrations/008_option_groups.sql",
+      "utf8",
+    ),
+  );
 }, 30000);
 afterAll(async () => {
   await db.end();

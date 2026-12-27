@@ -203,11 +203,17 @@ const attrs = z.object({
       z.object({
         name: text(40),
         multiple: z.boolean(),
+        // Grup wajib (mis. Ukuran/Kemanisan/Level): kasir harus memilih
+        // sebelum item masuk pesanan. Grup lama tanpa tanda = opsional.
+        required: z.boolean().default(false),
         options: options.min(1).refine(distinct),
       }),
     )
     .max(8)
     .refine(distinct),
+  // Grup pilihan template (tab Grup Pilihan) yang ditempel ke produk ini.
+  // Isinya digabung API ke modifiers; selisih harga nempel di grup.
+  option_group_ids: z.array(id).max(8).default([]),
 });
 export const saveProduct = endpoint(
   "products/save",
@@ -262,6 +268,39 @@ export const product = attrs.extend({
 });
 export type Product = z.output<typeof product>;
 export const catalog = endpoint("products", empty, z.array(product));
+// Grup pilihan template: dibuat sekali, ditempel ke banyak produk.
+export const optionGroup = z.object({
+  id,
+  name: text(40),
+  multiple: z.boolean(),
+  required: z.boolean(),
+  options: options.min(1).refine(distinct),
+  product_count: money,
+});
+export type OptionGroup = z.output<typeof optionGroup>;
+export const optionGroups = endpoint(
+  "option-groups",
+  empty,
+  z.array(optionGroup),
+);
+export const saveOptionGroup = endpoint(
+  "option-groups/save",
+  z
+    .object({
+      id: id.optional(),
+      name: text(40),
+      multiple: z.boolean(),
+      required: z.boolean(),
+      options: options.min(1).refine(distinct),
+    })
+    .strict(),
+  z.object({ id }),
+);
+export const deleteOptionGroup = endpoint(
+  "option-groups/delete",
+  z.object({ id }).strict(),
+  ok,
+);
 export const file = z.object({
   kind: z.enum(["products", "qris", "repairs", "logo"]),
   id: z.coerce.number().int().positive(),
@@ -312,7 +351,9 @@ export function price(p: Product, l: Line) {
     options.push(v.name);
   }
   const seen = new Set();
+  const chosen = new Map<number, number>();
   for (const { group, option } of l.modifiers) {
+    chosen.set(group, (chosen.get(group) || 0) + 1);
     const g = p.modifiers[group],
       o = g?.options[option],
       k = g?.multiple ? group + ":" + option : group;
@@ -321,7 +362,20 @@ export function price(p: Product, l: Line) {
     total += o.price;
     options.push(g.name + " · " + o.name);
   }
+  // Grup wajib tidak boleh kosong; pilih-satu wajib tepat satu.
+  for (const [i, g] of p.modifiers.entries()) {
+    if (!g.required) continue;
+    const n = chosen.get(i) || 0;
+    if (g.multiple ? n < 1 : n !== 1) return null;
+  }
   return { price: total, options };
+}
+// Pilihan bawaan kasir: opsi pertama tiap grup wajib pilih-satu,
+// supaya pesanan standar cukup satu ketuk.
+export function defaultModifiers(p: Product) {
+  return p.modifiers.flatMap((g, group) =>
+    g.required && !g.multiple ? [{ group, option: 0 }] : [],
+  );
 }
 export const queueLabel = (n: number | null | undefined) =>
   n ? "A" + String(n).padStart(3, "0") : null;

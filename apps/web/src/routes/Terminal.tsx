@@ -34,7 +34,7 @@ function Options({
       onCancel={cancel}
     >
       <Form
-        submit="Tambah ke pesanan"
+        submit="Masukkan"
         onSave={async (f, data) => {
           add({
             product_id: p.id,
@@ -67,7 +67,13 @@ function Options({
             <legend>Varian</legend>
             {p.variants.map((v, i) => (
               <label key={i} className="row">
-                <input name="variant" type="radio" value={i} required />
+                <input
+                  name="variant"
+                  type="radio"
+                  value={i}
+                  required
+                  defaultChecked={i === 0}
+                />
                 {v.name}
                 {" · " + rp(p.price + v.price)}
               </label>
@@ -76,8 +82,11 @@ function Options({
         )}
         {p.modifiers.map((g, i) => (
           <fieldset key={i}>
-            <legend>{g.name}</legend>
-            {!g.multiple && (
+            <legend>
+              {g.name}
+              {g.required ? " · wajib" : ""}
+            </legend>
+            {!g.multiple && !g.required && (
               <label className="row">
                 <input type="radio" name={"g" + i} defaultChecked value="" />
                 Tanpa tambahan
@@ -89,6 +98,8 @@ function Options({
                   name={"g" + i}
                   type={g.multiple ? "checkbox" : "radio"}
                   value={j}
+                  required={g.required && !g.multiple}
+                  defaultChecked={g.required && !g.multiple && j === 0}
                 />
                 {o.name}
                 {o.price ? " · tambah " + rp(o.price) : ""}
@@ -249,13 +260,17 @@ function Register({
   // (varian pertama, tanpa tambahan). Kombinasi lain diatur dari
   // panel pesanan lewat tombol Kombinasi, bukan popup saat memilih.
   const pick = (p: s.Product) =>
-    add({
-      product_id: p.id,
-      catalog_key: p.catalog_key,
-      quantity: 1,
-      variant: p.variants.length ? 0 : undefined,
-      modifiers: [],
-    });
+    // Produk bergrup template: buka pilihan dulu (bawaan terpilih).
+    // Produk tanpa grup tetap satu ketuk seperti sekarang.
+    p.option_group_ids.length
+      ? select(p)
+      : add({
+          product_id: p.id,
+          catalog_key: p.catalog_key,
+          quantity: 1,
+          variant: p.variants.length ? 0 : undefined,
+          modifiers: s.defaultModifiers(p),
+        });
   const unpick = (p: s.Product) => {
     const i = active.items.map((x, n) => [x, n] as const).filter(([x]) => x.product_id === p.id).pop()?.[1];
     if (i === undefined) return;

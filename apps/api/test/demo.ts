@@ -33,6 +33,7 @@ try {
       "test/fixture.sql",
       "../../packages/db/migrations/001_sessions.sql",
       "../../packages/db/migrations/002_payment_requests.sql",
+      "../../packages/db/migrations/008_option_groups.sql",
     ])
       await sql.unsafe(readFileSync(name, "utf8"));
     const demo = "Demo9" + randomUUID();
