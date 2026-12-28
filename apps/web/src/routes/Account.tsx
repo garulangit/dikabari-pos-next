@@ -10,8 +10,18 @@ import { Shifts, History, Settings } from "./Sales";
 import { Catalog } from "./Catalog";
 import { useEffect, useState } from "react";
 import * as s from "@pos/shared";
-import { call, date, Failure } from "../lib/api";
+import { base, call, date, Failure } from "../lib/api";
 import { Form, Field, Action, useLoad, Loading, LoadError } from "../lib/ui";
+function GoogleMark() {
+  return (
+    <svg className="google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+    </svg>
+  );
+}
 function Credentials({ staff = false }: { staff?: boolean }) {
   return (
     <>
@@ -37,9 +47,41 @@ function Credentials({ staff = false }: { staff?: boolean }) {
   );
 }
 export function Login({ plan }: { plan: string }) {
+  const [google, setGoogle] = useState(false);
+  const params = new URLSearchParams(location.search);
+  const googleNew = params.get("google") === "baru";
+  const googleWaiting = params.get("google") === "menunggu";
+  const googleInactive = params.get("google") === "belum-aktif";
+  const waitingEmail = params.get("email") || "";
+  const waitingBusiness = params.get("usaha") || "";
+  useEffect(() => {
+    fetch(base + "/api/auth/google/config").then((r) => r.json()).then((d) => setGoogle(!!d.enabled)).catch(() => {});
+  }, []);
   const [show, reveal] = useState(false);
   const [attempt, retry] = useState(0);
-  const [signup, set] = useState(location.pathname === "/register");
+  const [signup, set] = useState(location.pathname === "/register" || googleNew);
+  if (googleWaiting || googleInactive) {
+    return (
+      <section className="auth-card card approval-card" role="status">
+        <span className="auth-icon"><Glyph name="clock-3" size={24} /></span>
+        <div>
+          <h1>{googleWaiting ? "Menunggu persetujuan" : "Akun belum aktif"}</h1>
+          <p className="muted mt-1">
+            {googleWaiting
+              ? "Pendaftaran Anda sudah diterima dan sedang dalam proses peninjauan. Anda belum bisa masuk ke kasir sampai usaha disetujui superadmin."
+              : "Akun Google Anda sudah dikenali, tetapi usaha ini belum aktif. Hubungi superadmin bila status ini tidak sesuai."}
+          </p>
+        </div>
+        <dl className="approval-details">
+          {waitingEmail && <div><dt>Email Google</dt><dd>{waitingEmail}</dd></div>}
+          {waitingBusiness && <div><dt>Usaha</dt><dd>{waitingBusiness}</dd></div>}
+          <div><dt>Status</dt><dd>{googleWaiting ? "Menunggu persetujuan superadmin" : "Belum aktif"}</dd></div>
+        </dl>
+        <p className="muted">Setelah disetujui, masuk lagi dengan akun Google yang sama.</p>
+        <a className="btn approval-back" href="/login">Kembali ke halaman login</a>
+      </section>
+    );
+  }
   return (
     <section className={signup ? "auth-card card signup" : "auth-card card"}>
       {!signup && (
@@ -53,6 +95,21 @@ export function Login({ plan }: { plan: string }) {
           {signup ? plan : "Masuk ke akun DIKABARI POS Anda."}
         </p>
       </div>
+      {{
+        gagal: "Masuk dengan Google gagal. Coba lagi.",
+        "sudah-tertaut": "Akun Google itu sudah tertaut ke akun lain.",
+        "login-dulu": "Sesi berakhir. Masuk dulu, lalu tautkan Google dari menu Akun.",
+        off: "Login Google belum dikonfigurasi.",
+      }[params.get("google") || ""] && (
+        <p className="notice" role="alert">
+          {{
+            gagal: "Masuk dengan Google gagal. Coba lagi.",
+            "sudah-tertaut": "Akun Google itu sudah tertaut ke akun lain.",
+            "login-dulu": "Sesi berakhir. Masuk dulu, lalu tautkan Google dari menu Akun.",
+            off: "Login Google belum dikonfigurasi.",
+          }[params.get("google") || ""]}
+        </p>
+      )}
       <Form
         key={String(signup)}
         submit={signup ? "Kirim pendaftaran" : "Masuk"}
@@ -60,6 +117,11 @@ export function Login({ plan }: { plan: string }) {
           const { username, password, name, business, phone } = f;
           const challenge = f["cf-turnstile-response"];
           try {
+            if (signup && googleNew) {
+              const registered = await call(s.googleRegister, { business, phone }, challenge);
+              location.replace("/login?" + new URLSearchParams({ google: "menunggu", email: registered.email, usaha: registered.business }));
+              return "Pendaftaran diterima.";
+            }
             if (signup) {
               if (password !== f.repeat)
                 throw new Failure("Kata sandi berbeda.", 422);
@@ -91,7 +153,11 @@ export function Login({ plan }: { plan: string }) {
               placeholder="Contoh: Kedai Pagi"
               autoComplete="organization"
             />
-            <Credentials />
+            {googleNew ? (
+              <Field name="phone" label="WhatsApp" pattern="[0-9]{9,15}" />
+            ) : (
+              <Credentials />
+            )}
             <small>
               Baca <a href="/ketentuan">ketentuan layanan</a> dan{" "}
               <a href="/privasi">kebijakan privasi</a> sebelum mendaftar.
@@ -133,6 +199,15 @@ export function Login({ plan }: { plan: string }) {
         )}
         <Challenge key={attempt} action={signup ? "register" : "login"} />
       </Form>
+      {google && !googleNew && (
+        <>
+          <div className="auth-divider" aria-hidden="true"><span>atau</span></div>
+          <a className="google-button" href={base + "/api/auth/google/start"}>
+            <GoogleMark />
+            <span>Masuk dengan Google</span>
+          </a>
+        </>
+      )}
       <p className="auth-switch muted">
         {signup ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
         <button
@@ -427,6 +502,7 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
     "Tampilan",
   ];
   const [tab, set] = useState(tabs[0]);
+  const [unlinkGoogle, setUnlinkGoogle] = useState(false);
   return (
     <div className="stack settings">
       {!u.enabled && u.role !== "superadmin" && (
@@ -475,6 +551,55 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
       )}
       {tab === "Keamanan" && (
         <div className="stack max-w-xl">
+          <section className="card google-link-card">
+            <div className="row justify-between google-link-head">
+              <h2>Login Google</h2>
+              <span className={u.google_email ? "badge google-linked-badge" : "badge"}>
+                {u.google_email ? "Tertaut" : "Belum tertaut"}
+              </span>
+            </div>
+            {u.google_email ? (
+              <>
+                <div className="google-linked-account">
+                  <GoogleMark />
+                  <div>
+                    <strong>{u.google_email}</strong>
+                  </div>
+                </div>
+                <div className="google-link-actions">
+                  <a className="google-button" href={base + "/api/auth/google/start?mode=link"}><GoogleMark /><span>Ganti akun Google</span></a>
+                  {u.username && (
+                    <button type="button" className="btn google-unlink-button" onClick={() => setUnlinkGoogle(!unlinkGoogle)}>
+                      Lepas tautan
+                    </button>
+                  )}
+                </div>
+                {!u.username && (
+                  <p className="muted">Tautan tidak bisa dilepas karena akun ini hanya bisa masuk dengan Google.</p>
+                )}
+                {u.username && unlinkGoogle && (
+                  <Form
+                    title="Lepas tautan Google"
+                    submit="Lepas tautan"
+                    onSave={async ({ current }) => {
+                      if (!confirm("Lepas tautan " + u.google_email + "? Anda tetap bisa masuk dengan username dan kata sandi.")) return "Dibatalkan.";
+                      await call(s.googleUnlink, { current });
+                      location.reload();
+                      return "Tautan Google dilepas.";
+                    }}
+                  >
+                    <p className="muted">Masukkan kata sandi akun untuk memastikan ini Anda. Sesudah dilepas, masuk memakai username dan kata sandi.</p>
+                    <Field name="current" type="password" label="Kata sandi akun" />
+                  </Form>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="muted">Tautkan akun Google Anda agar bisa masuk tanpa kata sandi.</p>
+                <a className="google-button" href={base + "/api/auth/google/start?mode=link"}><GoogleMark /><span>Tautkan Google</span></a>
+              </>
+            )}
+          </section>
           <section className="card">
             <h2>{u.name}</h2>
             <p className="muted">
@@ -526,22 +651,26 @@ export function Workspace({
   const [page, setPage] = useState(
     fromHash() || (admin ? "Platform" : u.enabled && u.role === "owner" ? "Dashboard" : u.enabled ? "Kasir" : "Akun"),
   );
-  const go = (id: string) => {
+  const [query, setQuery] = useState("");
+  const [receiptQuery, setReceiptQuery] = useState("");
+  const go = (id: string, term = "") => {
+    setQuery(id === "Kasir" ? term : "");
+    setReceiptQuery(id === "Riwayat" ? term : "");
     setPage(id);
     const slug = Object.keys(pages).find((k) => pages[k] === id);
     if (slug) history.replaceState(null, "", "#/" + slug);
   };
   useEffect(() => {
-    const onHash = () => { const p = fromHash(); if (p) setPage(p); };
+    const onHash = () => { const p = fromHash(); if (p) { setQuery(""); setReceiptQuery(""); setPage(p); } };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
   return (
-    <Shell u={u} page={page} go={go} connection={connection}>
+    <Shell query={query} setQuery={setQuery} u={u} page={page} go={go} connection={connection}>
       {page === "Platform" && <Admin />}
-      {page === "Kasir" && <Terminal go={go} u={u} />}
+      {page === "Kasir" && <Terminal query={query} go={go} u={u} />}
       {page === "Sif" && <Shifts go={go} u={u} />}
-      {page === "Riwayat" && <History go={go} u={u} />}
+      {page === "Riwayat" && <History key={receiptQuery} query={receiptQuery} go={go} u={u} />}
       {page === "Servis" && <Workshop u={u} />}
       {(page === "Dashboard" || page === "Laporan") && (
         <Reports dashboard={page === "Dashboard"} go={go} />

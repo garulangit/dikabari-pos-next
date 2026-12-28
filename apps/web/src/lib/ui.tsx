@@ -7,13 +7,14 @@ import {
 import { Failure } from "./api";
 export const message = (e: unknown) =>
   e instanceof Failure ? e.message : "Periksa koneksi dan muat ulang.";
-export function useLoad<T>(load: () => Promise<T>, key = "") {
+export function useLoad<T>(load: () => Promise<T>, key = "", { clearOnLoad = false } = {}) {
   const [data, set] = useState<T>(),
     [version, refresh] = useState(0),
     [error, fail] = useState("");
   useEffect(() => {
     let active = true;
     fail("");
+    if (clearOnLoad) set(undefined);
     load()
       .then((v) => {
         if (active) set(v);
@@ -24,7 +25,7 @@ export function useLoad<T>(load: () => Promise<T>, key = "") {
     return () => {
       active = false;
     };
-  }, [version, key]);
+  }, [version, key, clearOnLoad]);
   return { data, refresh: () => refresh((v) => v + 1), error };
 }
 export function Loading({ label = "Memuat…" }: { label?: string }) {

@@ -10,7 +10,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ping, rp } from "./lib/api";
 import "./style.css";
-document.documentElement.dataset.layout = "side";
+import "./display.css";
+import "./register.css";
 document.addEventListener("invalid", (e) => {
   const el = e.target as HTMLInputElement;
   el.setCustomValidity(
@@ -101,7 +102,7 @@ function App() {
           <Login plan={info} />
         )}
       </main>
-      <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.0.0</div>
+      <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.1.0</div>
         {!landing && (
           <div className="row">
             <a href="/privasi">Privasi</a>

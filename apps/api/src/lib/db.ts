@@ -13,6 +13,12 @@ export type Env = {
   APP_ENV: string;
   WEB_ORIGIN: string;
   CLOUD_SIGNAL_TOKEN?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  // Origin callback Google bila web mem-proxy API same-origin (staging
+  // pages.dev): callback harus kembali ke origin web agar cookie sesi/state
+  // ikut. Kosong = origin request API (produksi api-pos).
+  GOOGLE_REDIRECT_ORIGIN?: string;
 };
 export type Tx = postgres.TransactionSql;
 export function connect(env: Env) {

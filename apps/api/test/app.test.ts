@@ -36,6 +36,21 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await db.unsafe(
+    readFileSync(
+      "../../packages/db/migrations/003_notifications.sql",
+      "utf8",
+    ),
+  );
+  await db.unsafe(
+    readFileSync(
+      "../../packages/db/migrations/008_option_groups.sql",
+      "utf8",
+    ),
+  );
+  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login"]) {
+    await db.unsafe(readFileSync(`../../packages/db/migrations/${migration}.sql`, "utf8"));
+  }
 }, 30000);
 afterAll(async () => {
   await db.end();
@@ -108,7 +123,7 @@ it("gates registration, isolates two owners and revokes sessions", async () => {
   expect((await post("me", {}, owner)).result.business).toBe("satu");
   await post(
     "staff/add",
-    { name: "Kasir", username: "kasir", password: pass, current: pass },
+    { name: "Kasir", username: "kasir", password: pass, current: pass, permissions: { servis: true } },
     owner,
   );
   cashier = await sign("kasir");
@@ -274,7 +289,7 @@ if (process.env.POS_TEST_BROWSER)
       });
       page.setDefaultTimeout(10000);
       page.on("pageerror", (e) => console.error(e.message));
-      let drop = true;
+      let droppedStatus: number | undefined;
       const loginCookie = await sign("satu");
       await page.route("**/*", async (route) => {
         const req = route.request(),
@@ -293,8 +308,8 @@ if (process.env.POS_TEST_BROWSER)
             },
             env,
           );
-          if (path === "/api/pay" && drop) {
-            drop = false;
+          if (path === "/api/pay" && droppedStatus === undefined) {
+            droppedStatus = response.status;
             return route.abort();
           }
           return route.fulfill({
@@ -323,24 +338,28 @@ if (process.env.POS_TEST_BROWSER)
         page.getByRole("button", { name, exact: true }).click();
       await page.getByText("Kopi", { exact: true }).click();
       await page.locator(".jump").click();
-      await click("Kombinasi");
+      await click("Ubah pilihan");
       await page.getByRole("radio", { name: /Besar/ }).check();
-      await click("Tambah ke pesanan");
+      await page.locator(".options-add").click();
+      await page.locator('.order-line [aria-label="Tambah jumlah"]').click();
       await page.getByRole("button", { name: "Kurangi jumlah" }).click();
-      await click("Tahan");
+      await click("Hold pesanan ini");
       await page.waitForTimeout(150);
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
-      await page.getByLabel("Pesanan tersimpan").click();
-      await page.getByText(/Tertahan/).waitFor();
-      await page.getByText(/Lanjut 1/).click();
+      await page.locator(".jump").click();
+      await page.getByRole("tab", { name: /Hold/ }).click();
+      await page.locator(".held-item").getByText("Hold 1", { exact: true }).waitFor();
+      await click("Lanjutkan");
       await page.locator(".checkout").click();
       await click("Pas");
       await click("Bayar Rp12.000");
-      await page.getByText(/belum pasti/).waitFor();
+      // Judul "belum pasti" sudah muncul saat penulisan draf, sebelum API menerima pembayaran.
+      await page.getByText(/Periksa status sebelum menerima uang lagi/).waitFor();
+      expect(droppedStatus).toBe(200);
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
-      await click("Cek status pembayaran");
+      await click("Periksa status pembayaran");
       await page.locator(".paper").waitFor();
       expect(await page.locator(".paper").innerText()).toContain(
         "TOTAL Rp12.000",
@@ -821,12 +840,70 @@ if (process.env.POS_TEST_BROWSER)
       expect(Buffer.from(await obj.arrayBuffer()).toString("base64")).toBe(
         photo,
       );
+      // The second test merchant has its own empty catalog and shift.
+      const second = await send("login", { username: "duaa", password: pass });
+      expect(second.status).toBe(200);
+      const secondCookie = second.headers.get("set-cookie")!.split(";")[0];
+      const create = async (path: string, body: unknown) => {
+        const result = await send(path, body, secondCookie);
+        expect(result.status).toBe(200);
+        return ((await result.json()) as { id: number }).id;
+      };
+      const shift = await create("shifts/open", { cash: 0 });
+      const chicken = await create("products/save", {
+        ...item,
+        photo,
+        name: "Ayam",
+        sku: "ayam",
+        category: "Lauk",
+        modifiers: [
+          {
+            name: "Ekstra",
+            multiple: false,
+            options: [{ name: "Saus", price: 1000 }],
+          },
+        ],
+      });
+      await create("products/save", {
+        ...item,
+        name: "Seblak",
+        price: 15000,
+        sku: "seblak",
+        category: "Makanan",
+        choose_on_click: true,
+        variants: [],
+        modifiers: [
+          {
+            name: "Level pedas",
+            required: true,
+            multiple: false,
+            options: [0, 1, 2].map((n) => ({
+              name: "Level " + n,
+              price: n * 1000,
+            })),
+          },
+          {
+            name: "Topping",
+            multiple: true,
+            options: [{ name: "Ayam", price: 2000, image_product_id: chicken }],
+          },
+        ],
+      });
       await site.test(worker, pass);
+      const terminal = (await post("terminal", {}, other)).result;
+      expect(terminal.shift).toBe(shift);
+      expect(terminal.products.map((p: { stock: number }) => p.stock)).toEqual([
+        8, 8,
+      ]);
+      const sales = (await post("sales", { q: "" }, other)).result;
+      expect(sales.map((s: { total: number }) => s.total)).toEqual([
+        32000, 32000,
+      ]);
     } finally {
       site.close();
       await worker.dispose();
     }
-  }, 30000);
+  }, 60000);
 it("revokes email account sessions and consumes a recovery link exactly once", async () => {
   const email = "qa@example.test";
   await post(

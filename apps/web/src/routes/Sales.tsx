@@ -387,8 +387,8 @@ export function Receipt({
     </div>
   );
 }
-export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
-  const [filter, set] = useState<s.z.input<typeof s.history.input>>({ q: "" }),
+export function History({ u, go, query }: { query: string; u: s.User; go: (id: string) => void }) {
+  const [filter, set] = useState<s.z.input<typeof s.history.input>>({ q: query }),
     [r, show] = useState<s.Receipt>();
   const { data, error, refresh } = useLoad(
     () => call(s.history, filter),
@@ -475,6 +475,7 @@ export function History({ u, go }: { u: s.User; go: (id: string) => void }) {
             <input
               aria-label="Nomor struk"
               placeholder="Cari nomor"
+              value={filter.q}
               onChange={(e) =>
                 set({ ...filter, q: e.target.value, before: undefined })
               }

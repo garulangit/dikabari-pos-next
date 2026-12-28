@@ -40,6 +40,11 @@ export const register = endpoint(
     .strict(),
   ok,
 );
+export const googleRegister = endpoint(
+  "auth/google/register",
+  z.object({ business: text(), phone: z.string().regex(/^\d{9,15}$/) }).strict(),
+  ok.extend({ email: z.string().email(), business: text() }),
+);
 export const login = endpoint(
   "login",
   z.object({ username: text(255).toLowerCase(), password: secret }).strict(),
@@ -84,6 +89,8 @@ const profile = z.object({
   logo: z.string().nullable(),
   id,
   name: z.string(),
+  username: z.string().nullable(),
+  google_email: z.string().email().nullable(),
   role: Role,
   merchant_id: id.nullable(),
   session_version: id,
@@ -105,6 +112,11 @@ export const heartbeat = endpoint("heartbeat", empty, ok);
 export const change = endpoint(
   "password",
   z.object({ current: secret, password }).strict(),
+  ok,
+);
+export const googleUnlink = endpoint(
+  "auth/google/unlink",
+  z.object({ current: secret }).strict(),
   ok,
 );
 export const staff = endpoint(
@@ -180,6 +192,18 @@ const distinct = (a: { name: string }[]) =>
 const options = z
   .array(z.object({ name: text(40), price: money.max(9999999) }))
   .max(12);
+// Grup topping usaha nyata bisa puluhan opsi (mis. topping seblak).
+const groupOptions = z
+  .array(
+    z.object({
+      name: text(40),
+      price: money.max(9999999),
+      // Foto opsi (mis. topping): produk berfoto milik usaha yang sama,
+      // ditampilkan kotak-kotak bergambar di dialog pilihan kasir.
+      image_product_id: id.optional(),
+    }),
+  )
+  .max(48);
 const attrs = z.object({
   name: text(120),
   description: z.string().max(1000).nullable(),
@@ -188,6 +212,10 @@ const attrs = z.object({
   // Tanda pemakaian: jual di kasir, pakai di servis, atau dua-duanya.
   // Default "both" supaya produk lama (sebelum kolom ada) tetap tampil di keduanya.
   usage: z.enum(["sale", "service", "both"]).default("both"),
+  // Menu selera: ketuk di kasir langsung membuka pilihan (topping dll).
+  // Menu biasa (false) langsung masuk pesanan dengan bawaan; pilihan
+  // diubah lewat ikon pensil di baris pesanan.
+  choose_on_click: z.boolean().default(false),
   price: money.min(1).max(999999999),
   cost: money.max(999999999),
   flexible_price: z.boolean(),
@@ -203,11 +231,17 @@ const attrs = z.object({
       z.object({
         name: text(40),
         multiple: z.boolean(),
-        options: options.min(1).refine(distinct),
+        // Grup wajib (mis. Ukuran/Kemanisan/Level): kasir harus memilih
+        // sebelum item masuk pesanan. Grup lama tanpa tanda = opsional.
+        required: z.boolean().default(false),
+        options: groupOptions.min(1).refine(distinct),
       }),
     )
     .max(8)
     .refine(distinct),
+  // Grup pilihan template (tab Grup Pilihan) yang ditempel ke produk ini.
+  // Isinya digabung API ke modifiers; selisih harga nempel di grup.
+  option_group_ids: z.array(id).max(8).default([]),
 });
 export const saveProduct = endpoint(
   "products/save",
@@ -262,6 +296,39 @@ export const product = attrs.extend({
 });
 export type Product = z.output<typeof product>;
 export const catalog = endpoint("products", empty, z.array(product));
+// Grup pilihan template: dibuat sekali, ditempel ke banyak produk.
+export const optionGroup = z.object({
+  id,
+  name: text(40),
+  multiple: z.boolean(),
+  required: z.boolean(),
+  options: groupOptions.min(1).refine(distinct),
+  product_count: money,
+});
+export type OptionGroup = z.output<typeof optionGroup>;
+export const optionGroups = endpoint(
+  "option-groups",
+  empty,
+  z.array(optionGroup),
+);
+export const saveOptionGroup = endpoint(
+  "option-groups/save",
+  z
+    .object({
+      id: id.optional(),
+      name: text(40),
+      multiple: z.boolean(),
+      required: z.boolean(),
+      options: groupOptions.min(1).refine(distinct),
+    })
+    .strict(),
+  z.object({ id }),
+);
+export const deleteOptionGroup = endpoint(
+  "option-groups/delete",
+  z.object({ id }).strict(),
+  ok,
+);
 export const file = z.object({
   kind: z.enum(["products", "qris", "repairs", "logo"]),
   id: z.coerce.number().int().positive(),
@@ -276,7 +343,7 @@ export const line = z
     variant: money.max(11).optional(),
     service_price: id.max(999999999).optional(),
     modifiers: z
-      .array(z.object({ group: money.max(7), option: money.max(11) }).strict())
+      .array(z.object({ group: money.max(7), option: money.max(47) }).strict())
       .max(96),
     note: z.string().max(150).optional(),
   })
@@ -312,7 +379,9 @@ export function price(p: Product, l: Line) {
     options.push(v.name);
   }
   const seen = new Set();
+  const chosen = new Map<number, number>();
   for (const { group, option } of l.modifiers) {
+    chosen.set(group, (chosen.get(group) || 0) + 1);
     const g = p.modifiers[group],
       o = g?.options[option],
       k = g?.multiple ? group + ":" + option : group;
@@ -321,7 +390,20 @@ export function price(p: Product, l: Line) {
     total += o.price;
     options.push(g.name + " · " + o.name);
   }
+  // Grup wajib tidak boleh kosong; pilih-satu wajib tepat satu.
+  for (const [i, g] of p.modifiers.entries()) {
+    if (!g.required) continue;
+    const n = chosen.get(i) || 0;
+    if (g.multiple ? n < 1 : n !== 1) return null;
+  }
   return { price: total, options };
+}
+// Pilihan bawaan kasir: opsi pertama tiap grup wajib pilih-satu,
+// supaya pesanan standar cukup satu ketuk.
+export function defaultModifiers(p: Product) {
+  return p.modifiers.flatMap((g, group) =>
+    g.required && !g.multiple ? [{ group, option: 0 }] : [],
+  );
 }
 export const queueLabel = (n: number | null | undefined) =>
   n ? "A" + String(n).padStart(3, "0") : null;
@@ -863,7 +945,12 @@ export const notifications = endpoint(
 );
 export const notificationsRead = endpoint(
   "notifications/read",
-  z.object({ ids: z.array(id).max(100) }).strict(),
+  z
+    .object({
+      ids: z.array(id).max(100).default([]),
+      keys: z.array(z.string().max(80)).max(100).default([]),
+    })
+    .strict(),
   ok,
 );
 export const notify = endpoint(

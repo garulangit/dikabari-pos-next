@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 
@@ -13,6 +13,7 @@ export async function serve() {
     ".css": "text/css",
     ".html": "text/html",
     ".png": "image/png",
+    ".svg": "image/svg+xml",
     ".webmanifest": "application/manifest+json",
   };
   const server = createServer(async (req, res) => {
@@ -39,7 +40,7 @@ export async function serve() {
         return;
       }
       const file =
-        /^\/(assets\/[\w.-]+|icons\/\d+.png|sw.js|manifest.webmanifest|offline.html)$/.test(
+        /^\/(assets\/[\w.-]+|icons\/\d+.png|favicon\.svg|sw.js|manifest.webmanifest|offline.html)$/.test(
           path,
         )
           ? path
@@ -84,8 +85,10 @@ export async function serve() {
         await click("Mode gelap");
         await click("Pengaturan");
         await click("Tampilan");
-        await click("Tab tengah");
-        await page.locator('[data-menu="Servis"]').click();
+        await click("Modern");
+        await click("Baris");
+        await page.locator('[data-menu="Kasir"]').click();
+        await page.locator('[data-section="Servis"]').click();
         await page
           .getByRole("button", { name: /Dibatalkan/ })
           .first()
@@ -93,10 +96,21 @@ export async function serve() {
         await page.locator(".paper svg").waitFor();
         await page.reload();
         await page.locator('[data-menu="Kasir"]').click();
-        await page.locator(".jump").waitFor();
-        expect(await page.locator("html").getAttribute("data-layout")).toBe(
-          "tabs",
-        );
+        await page
+          .locator('.terminal[data-layout-mode="bottom"] .shelf.list')
+          .waitFor();
+        await page.setViewportSize({ width: 844, height: 390 });
+        await page
+          .locator('.terminal[data-layout-mode="columns"] .shelf.list')
+          .waitFor();
+        await page.locator('[data-menu="Akun"]').click();
+        await click("Tampilan");
+        await click("Klasik");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator('[data-menu="Kasir"]').click();
+        await page
+          .locator('.terminal[data-layout-mode="bottom"] .jump')
+          .waitFor();
         expect(await page.locator("html").getAttribute("data-theme")).toBe(
           "dark",
         );
@@ -124,9 +138,107 @@ export async function serve() {
         await page.context().setOffline(true);
         await page.goto(origin + "/offline-test");
         await page.getByText("Koneksi terputus", { exact: true }).waitFor();
+        const register = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          serviceWorkers: "block",
+        });
+        await checkThemes(await register.newPage(), origin, password);
       } finally {
         await browser.close();
       }
     },
   };
+}
+
+// Exercise the app against the local Worker and the same signed-in shift, with no mocked responses.
+async function checkThemes(page: Page, origin: string, password: string) {
+  const context = page.context();
+  context.setDefaultTimeout(6500);
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const selectTheme = async (name: string) => {
+    await page.locator('[data-menu="Akun"]').click();
+    await click("Tampilan");
+    await click(name);
+    await page.locator('[data-menu="Kasir"]').click();
+    await page.locator(".jump").waitFor();
+    expect(await page.locator(".modern-nav").isVisible()).toBe(
+      name === "Modern",
+    );
+  };
+  await page.goto(origin + "/login");
+  await page.getByLabel("Username atau email").fill("duaa");
+  await page.getByLabel("Kata sandi", { exact: true }).fill(password);
+  await click("Masuk");
+  for (const theme of ["Klasik", "Modern"]) {
+    await selectTheme(theme);
+    if (theme === "Modern") {
+      expect(await page.locator(".order-bar .primary").isDisabled()).toBe(true);
+    }
+    const pick = (name: string) =>
+      page.locator(".shelf .product-name").filter({ hasText: name }).click();
+    await pick("Ayam");
+    expect(await page.locator(".jump").innerText()).toContain("Rp12.000");
+    await page.locator(".jump").click();
+    await click("Ubah pilihan");
+    await page.getByRole("radio", { name: /Saus/ }).check();
+    await page.locator(".options-add").click();
+    await click("Kembali ke menu");
+    await pick("Seblak");
+    await page.locator('input[name="g0"]').nth(2).check();
+    await page
+      .locator(".option-tile img")
+      .evaluate((el) => (el as HTMLImageElement).decode());
+    await page.locator(".option-tile").click();
+    expect(await page.locator(".options-add").innerText()).toContain(
+      "Rp19.000",
+    );
+    await page.locator(".options-add").click();
+    await page.locator(".jump").click();
+    await click("Hold pesanan ini");
+    await page.locator(".held-item").waitFor();
+    await click("Kembali ke menu");
+    await pick("Ayam");
+    await selectTheme(theme === "Klasik" ? "Modern" : "Klasik");
+    expect(await page.locator(".jump").innerText()).toContain("Rp12.000");
+    await selectTheme(theme);
+    await page.close();
+    page = await context.newPage();
+    await page.goto(origin + "/#/kasir");
+    await page.locator(".jump").waitFor();
+    expect(await page.locator(".modern-nav").isVisible()).toBe(
+      theme === "Modern",
+    );
+    expect(await page.locator(".jump").innerText()).toContain("Rp12.000");
+    await page.locator(".jump").click();
+    await click("Hapus item");
+    await page.getByRole("tab", { name: /Hold/ }).click();
+    await click("Lanjutkan");
+    if (theme === "Modern") {
+      await click("Kembali ke menu");
+      expect(await page.locator(".jump").innerText()).toContain("Rp32.000");
+      await click("Bayar");
+    } else {
+      await page.locator(".checkout").click();
+    }
+    await click("Pas");
+    await click("Bayar Rp32.000");
+    const receipt = await page.locator(".paper").innerText();
+    for (const line of [
+      "LUNAS",
+      "Saus",
+      "Level 2",
+      "Topping",
+      "TOTAL Rp32.000",
+    ]) {
+      expect(receipt).toContain(line);
+    }
+    if (process.env.POS_RECEIPT_DIR) {
+      await page.screenshot({
+        path:
+          process.env.POS_RECEIPT_DIR + "/nota-" + theme.toLowerCase() + ".png",
+      });
+    }
+    await click("Selesai");
+  }
 }

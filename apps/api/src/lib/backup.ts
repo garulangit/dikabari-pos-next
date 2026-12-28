@@ -4,6 +4,8 @@ import { transaction, type Env } from "./db";
 const tenantTables = [
   "users",
   "products",
+  "pos_option_groups",
+  "pos_product_option_groups",
   "shifts",
   "sales",
   "sale_items",

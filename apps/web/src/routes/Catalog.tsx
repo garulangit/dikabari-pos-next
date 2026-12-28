@@ -9,9 +9,11 @@ type Choices = Product["variants"];
 function ChoicesEditor({
   choices,
   set,
+  max = 12,
 }: {
   choices: Choices;
   set: (a: Choices) => void;
+  max?: number;
 }) {
   return (
     <>
@@ -50,7 +52,7 @@ function ChoicesEditor({
       ))}
       <button
         type="button"
-        disabled={choices.length >= 12}
+        disabled={choices.length >= max}
         onClick={() => set([...choices, { name: "", price: 0 }])}
       >
         + Pilihan
@@ -60,7 +62,16 @@ function ChoicesEditor({
 }
 function Edit({ p, done }: { p?: Product; done: () => void }) {
   const [variants, set] = useState(p?.variants || []),
-    [groups, group] = useState(p?.modifiers || []);
+    // modifiers produk = gabungan khusus + template; yang khusus saja
+    // yang disimpan kembali, template disimpan sebagai tempelan grup.
+    [groups, group] = useState(
+      (p?.modifiers || []).slice(
+        0,
+        (p?.modifiers || []).length - (p?.option_group_ids || []).length,
+      ),
+    ),
+    [attached, attach] = useState<number[]>(p?.option_group_ids || []);
+  const templates = useLoad(() => call(s.optionGroups, {}));
   return (
     <Form
       title="Informasi katalog"
@@ -82,8 +93,10 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           active: !!f.active,
           available: !!f.available,
           flexible_price: !!f.flex,
+          choose_on_click: !!f.selera,
           variants,
           modifiers: groups,
+          option_group_ids: attached,
           photo: f.remove ? null : await encode(form),
         });
         done();
@@ -180,6 +193,12 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
           defaultChecked={p?.flexible_price}
           label="Harga jasa fleksibel"
         />
+        <Field
+          type="checkbox"
+          name="selera"
+          defaultChecked={p?.choose_on_click}
+          label="Menu selera — ketuk di kasir langsung memilih (mis. topping). Tanpa centang, menu langsung masuk pesanan dengan bawaan dan pilihan diubah lewat pensil di pesanan."
+        />
       </section>
       <section className="card product-photo">
         <h2>Foto item</h2>
@@ -192,9 +211,41 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
         />
         {p?.image && <Field type="checkbox" name="remove" label="Lepas foto" />}
       </section>
+      <h3>Submenu produk ini (checklist)</h3>
+      <p className="muted">
+        Centang submenu yang berlaku untuk menu ini saja — topping seblak
+        tidak akan muncul di menu lain yang tidak mencentangnya. Grup
+        dibuat sekali di tab Grup Pilihan; topping baru cukup ditambah di
+        grupnya, semua menu yang mencentang ikut berubah.
+      </p>
+      {templates.error ? (
+        <LoadError error={templates.error} retry={templates.refresh} />
+      ) : !templates.data ? (
+        <Loading label="Memuat grup pilihan…" />
+      ) : !templates.data.length ? (
+        <p className="empty-state">
+          Belum ada grup. Buat dulu di tab Grup Pilihan.
+        </p>
+      ) : (
+        templates.data.map((g) => (
+          <Field
+            key={g.id}
+            type="checkbox"
+            label={`${g.name} · ${g.required ? "wajib" : "opsional"} · ${g.multiple ? "boleh banyak" : "pilih satu"} (${g.options.map((o) => o.name).join(", ")})`}
+            checked={attached.includes(g.id)}
+            onChange={(e) =>
+              attach(
+                e.target.checked
+                  ? [...attached, g.id]
+                  : attached.filter((x) => x !== g.id),
+              )
+            }
+          />
+        ))
+      )}
       <h3>Varian · pilih satu</h3>
       <ChoicesEditor choices={variants} set={set} />
-      <h3>Tambahan</h3>
+      <h3>Tambahan khusus produk ini</h3>
       {groups.map((g, i) => {
         const update = (x: Partial<typeof g>) =>
           group(groups.map((a, j) => (j === i ? { ...a, ...x } : a)));
@@ -212,6 +263,7 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
               onChange={(e) => update({ multiple: e.target.checked })}
             />
             <ChoicesEditor
+              max={48}
               choices={g.options}
               set={(options) => update({ options })}
             />
@@ -228,12 +280,142 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
         type="button"
         disabled={groups.length >= 8}
         onClick={() =>
-          group([...groups, { name: "", multiple: false, options: [] }])
+          group([...groups, { name: "", multiple: false, required: false, options: [] }])
         }
       >
         + Grup tambahan
       </button>
     </Form>
+  );
+}
+
+function GroupEdit({
+  g,
+  done,
+}: {
+  g?: s.OptionGroup;
+  done: () => void;
+}) {
+  const [options, set] = useState(g?.options || [{ name: "", price: 0 }]),
+    [multiple, setMultiple] = useState(g?.multiple ?? false),
+    [required, setRequired] = useState(g?.required ?? false);
+  return (
+    <Form
+      title={g ? "Ubah grup pilihan" : "Grup pilihan baru"}
+      onSave={async (f) => {
+        await call(s.saveOptionGroup, {
+          id: g?.id,
+          name: f.name,
+          multiple,
+          required,
+          options,
+        });
+        done();
+      }}
+    >
+      <Field label="Nama grup" name="name" defaultValue={g?.name} />
+      <Field
+        type="checkbox"
+        label="Boleh pilih beberapa (mis. Topping)"
+        checked={multiple}
+        onChange={(e) => setMultiple(e.target.checked)}
+      />
+      <Field
+        type="checkbox"
+        label="Wajib dipilih kasir (mis. Ukuran, Kemanisan, Level)"
+        checked={required}
+        onChange={(e) => setRequired(e.target.checked)}
+      />
+      <p className="muted">
+        Harga di bawah adalah selisih dari harga dasar produk. Pilihan
+        pertama jadi bawaan kasir untuk grup wajib pilih satu.
+      </p>
+      <ChoicesEditor choices={options} set={set} max={48} />
+    </Form>
+  );
+}
+function Groups() {
+  const { data, error, refresh } = useLoad(() => call(s.optionGroups, {}));
+  const [edit, open] = useState<s.OptionGroup | null>();
+  if (edit !== undefined)
+    return (
+      <div className="stack">
+        <button className="link" onClick={() => open(undefined)}>
+          <Glyph name="arrow-left" />
+          Grup Pilihan
+        </button>
+        <GroupEdit
+          g={edit || undefined}
+          done={() => {
+            open(undefined);
+            refresh();
+          }}
+        />
+      </div>
+    );
+  return (
+    <section className="card ledger">
+      <div className="filters">
+        <div>
+          <h2>Grup Pilihan</h2>
+          <small>
+            Ukuran, Kemanisan, Level, Topping — dibuat sekali, ditempel ke
+            produk lewat centang di form produk.
+          </small>
+        </div>
+        <button className="primary" onClick={() => open(null)}>
+          <Glyph name="plus" />
+          Tambah grup
+        </button>
+      </div>
+      {error ? (
+        <LoadError error={error} retry={refresh} />
+      ) : !data && <Loading label="Memuat grup pilihan…" />}
+      {data && !data.length && (
+        <p className="empty-state">
+          Belum ada grup. Contoh: Ukuran (wajib), Kemanisan (wajib),
+          Topping (boleh banyak).
+        </p>
+      )}
+      <div className="stack">
+        {data?.map((g) => (
+          <article className="card" key={g.id}>
+            <div className="row justify-between">
+              <h3>{g.name}</h3>
+              <span className="badge">
+                {g.required ? "Wajib" : "Opsional"} ·{" "}
+                {g.multiple ? "Boleh banyak" : "Pilih satu"}
+              </span>
+            </div>
+            <small>
+              {g.options
+                .map((o) => o.name + (o.price ? " +" + rp(o.price) : ""))
+                .join(" · ")}
+            </small>
+            <small>Nempel di {g.product_count} produk</small>
+            <div className="row">
+              <button onClick={() => open(g)}>Edit</button>
+              <Action
+                run={async () => {
+                  if (
+                    !confirm(
+                      "Hapus grup " +
+                        g.name +
+                        "? Grup lepas dari semua produk. Struk lama tidak berubah.",
+                    )
+                  )
+                    return;
+                  await call(s.deleteOptionGroup, { id: g.id });
+                  refresh();
+                }}
+              >
+                Hapus
+              </Action>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 function Stock({ p, done }: { p: Product; done: () => void }) {
@@ -315,6 +497,7 @@ export function Catalog({
   const [viewMode] = useViewMode();
   const [kind, setKind] = useState(""),
     [category, setCategory] = useState("");
+  const [tab, setTab] = useState<"produk" | "grup">("produk");
   const [edit, open] = useState<Product | null>(),
     [stock, view] = useState<Product>(),
     [q, search] = useState(""),
@@ -427,6 +610,7 @@ export function Catalog({
                 </span>
                 <span>
                   {p.stock} unit<small>Batas {p.low_stock_threshold}</small>
+                  {p.held > 0 && <small>Tersedia {p.stock - p.held}</small>}
                 </span>
                 <b>Kelola stok</b>
                 <Glyph name="chevron-right" size={16} />
@@ -442,6 +626,28 @@ export function Catalog({
   }
   return (
     <>
+      <div className="row" role="tablist" aria-label="Produk dan grup pilihan">
+        <button
+          role="tab"
+          aria-selected={tab === "produk"}
+          className={tab === "produk" ? "primary" : ""}
+          onClick={() => setTab("produk")}
+        >
+          Produk
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "grup"}
+          className={tab === "grup" ? "primary" : ""}
+          onClick={() => setTab("grup")}
+        >
+          Grup Pilihan
+        </button>
+      </div>
+      {tab === "grup" ? (
+        <Groups />
+      ) : (
+        <>
       <div className="row justify-between">
         <div>
           <h1>Produk</h1>
@@ -531,6 +737,7 @@ export function Catalog({
                 ) : (
                   "Tidak dilacak"
                 )}
+                {p.track_stock && p.held > 0 && <small className="block">Tersedia {p.stock - p.held}</small>}
               </span>
               <span>
                 <span className="badge">
@@ -567,6 +774,8 @@ export function Catalog({
           ))}
         </div>
       </section>
+        </>
+      )}
     </>
   );
 }

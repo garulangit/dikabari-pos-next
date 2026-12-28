@@ -10,7 +10,8 @@ import {
   audit,
   type API,
 } from "../lib/router";
-import type { Tx } from "../lib/db";
+import { transaction, type Tx } from "../lib/db";
+import { authorize } from "../lib/router";
 export async function verify(sql: Tx, u: s.User, current: string) {
   const [r] =
     await sql`select password from users where id=${u.id} and merchant_id is not distinct from ${u.merchant_id}`;
@@ -150,6 +151,15 @@ export function auth(app: API) {
     await audit(sql, u.merchant_id, u.id, "account.password");
     return { ok: true };
   });
+  route(app, s.googleUnlink, "account", async (sql, d, u) => {
+    check(u.username, "Akun ini hanya bisa masuk dengan Google, jadi tautannya tidak bisa dilepas.");
+    check(u.google_email, "Akun Google belum tertaut.");
+    await verify(sql, u, d.current);
+    const rows = await sql`update users set google_sub=null,google_email=null,updated_at=now() where id=${u.id} and merchant_id is not distinct from ${u.merchant_id} and google_sub is not null`;
+    check(rows.count, "Akun Google belum tertaut.");
+    await audit(sql, u.merchant_id, u.id, "account.google_unlinked");
+    return { ok: true };
+  });
   route(
     app,
     s.logs,
@@ -199,4 +209,127 @@ export function auth(app: API) {
     await audit(sql, d.id, u.id, "platform." + d.action, { trial_days });
     return { ok: true };
   });
+  // --- Login Google -------------------------------------------------------
+  // Mati rapi bila GOOGLE_CLIENT_ID/SECRET belum dipasang di Worker:
+  // config.enabled=false, tombol di web tidak tampil, start/callback 503.
+  const googleOn = (c: { env: { GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string } }) =>
+    !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
+  const redirectUri = (c: { env: { GOOGLE_REDIRECT_ORIGIN?: string }; req: { url: string } }) =>
+    (c.env.GOOGLE_REDIRECT_ORIGIN || new URL(c.req.url).origin) + "/api/auth/google/callback";
+  const stateCookie = "__Host-pos-google-state";
+  const pendingCookie = "__Host-pos-google-pending";
+  async function startSession(sql: Tx, c: Parameters<Parameters<typeof route>[3]>[3], u: { id: number; session_version: number; merchant_id: number | null }) {
+    const t = token();
+    await sql`insert into pos_sessions values(${await digest(t)},${u.id},${u.session_version},now()+interval '12 hours')`;
+    setCookie(c, cookie, t, {
+      path: "/", secure: true, httpOnly: true,
+      sameSite: c.env.APP_ENV === "staging" ? "None" : "Lax", maxAge: 43200,
+    });
+    await audit(sql, u.merchant_id, u.id, "account.login_google");
+  }
+  app.get("/api/auth/google/config", (c) => c.json({ enabled: googleOn(c) }));
+  app.get("/api/auth/google/start", async (c) => {
+    if (!googleOn(c)) return c.redirect(c.env.WEB_ORIGIN + "/login?google=off");
+    const mode = c.req.query("mode") === "link" ? "link" : "login";
+    const state = token();
+    setCookie(c, stateCookie, state + "." + mode, {
+      path: "/", secure: true, httpOnly: true, sameSite: "Lax", maxAge: 600,
+    });
+    const q = new URLSearchParams({
+      client_id: c.env.GOOGLE_CLIENT_ID!,
+      redirect_uri: redirectUri(c),
+      response_type: "code",
+      scope: "openid email profile",
+      state,
+      prompt: "select_account",
+    });
+    return c.redirect("https://accounts.google.com/o/oauth2/v2/auth?" + q);
+  });
+  app.get("/api/auth/google/callback", async (c) => {
+    const back = (q: string) => c.redirect(c.env.WEB_ORIGIN + "/login?" + q);
+    if (!googleOn(c)) return back("google=off");
+    const saved = getCookie(c, stateCookie) || "";
+    deleteCookie(c, stateCookie, { path: "/", secure: true });
+    const [state, mode] = saved.split(".");
+    if (!state || state !== c.req.query("state") || !c.req.query("code"))
+      return back("google=gagal");
+    let profile: { sub?: string; email?: string; email_verified?: boolean; name?: string };
+    try {
+      const tok = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: c.req.query("code")!,
+          client_id: c.env.GOOGLE_CLIENT_ID!,
+          client_secret: c.env.GOOGLE_CLIENT_SECRET!,
+          redirect_uri: redirectUri(c),
+          grant_type: "authorization_code",
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const tokens = await tok.json<{ access_token?: string }>();
+      if (!tok.ok || !tokens.access_token) return back("google=gagal");
+      const info = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+        headers: { Authorization: "Bearer " + tokens.access_token },
+        signal: AbortSignal.timeout(8000),
+      });
+      profile = await info.json();
+      if (!info.ok) return back("google=gagal");
+    } catch { return back("google=gagal"); }
+    const sub = profile.sub, email = profile.email?.toLowerCase();
+    if (!sub || !email || profile.email_verified !== true) return back("google=gagal");
+    return transaction(c.env, async (sql) => {
+      // Tautkan ke akun yang sedang login.
+      if (mode === "link") {
+        let me;
+        try { me = await authorize(c, sql, "account"); } catch { return back("google=login-dulu"); }
+        const [taken] = await sql`select id from users where google_sub=${sub} and id<>${me.id}`;
+        if (taken) return back("google=sudah-tertaut");
+        await sql`update users set google_sub=${sub},google_email=${email},updated_at=now() where id=${me.id} and merchant_id is not distinct from ${me.merchant_id}`;
+        await audit(sql, me.merchant_id, me.id, "account.google_linked");
+        return c.redirect(c.env.WEB_ORIGIN + "/#/akun?google=tertaut");
+      }
+      // Akun tertaut, atau akun lama dengan email sama (tautkan otomatis).
+      let [u] = await sql`select u.*,m.approval,m.suspended_at,m.name as business_name from users u left join merchants m on m.id=u.merchant_id where u.google_sub=${sub} limit 1`;
+      if (!u) {
+        [u] = await sql`select u.*,m.approval,m.suspended_at,m.name as business_name from users u left join merchants m on m.id=u.merchant_id where lower(u.email)=${email} and u.google_sub is null limit 1`;
+        if (u) {
+          await sql`update users set google_sub=${sub},google_email=${email},updated_at=now() where id=${u.id}`;
+          await audit(sql, u.merchant_id, u.id, "account.google_linked");
+        }
+      }
+      if (u) {
+        if (!u.active || (u.merchant_id && (u.approval !== "approved" || u.suspended_at))) {
+          const q = new URLSearchParams({
+            google: u.approval === "pending" || !u.merchant_id ? "menunggu" : "belum-aktif",
+            email,
+            ...(u.business_name ? { usaha: u.business_name } : {}),
+          });
+          return back(q.toString());
+        }
+        await startSession(sql, c, { id: u.id, session_version: u.session_version, merchant_id: u.merchant_id });
+        return c.redirect(c.env.WEB_ORIGIN + "/");
+      }
+      // Akun Google baru: simpan identitas tertunda, lanjut daftar usaha.
+      const pending = token();
+      await sql`delete from pos_google_pending where google_sub=${sub} or expires_at<now()`;
+      await sql`insert into pos_google_pending values(${await digest(pending)},${sub},${email},${profile.name || email},now()+interval '30 minutes')`;
+      setCookie(c, pendingCookie, pending, {
+        path: "/", secure: true, httpOnly: true, sameSite: "Lax", maxAge: 1800,
+      });
+      return c.redirect(c.env.WEB_ORIGIN + "/register?google=baru");
+    });
+  });
+  route(app, s.googleRegister, "public", async (sql, d, _, c) => {
+    check(googleOn(c), "Login Google belum dikonfigurasi.", 422);
+    const pending = getCookie(c, pendingCookie) || "";
+    const [g] = await sql`delete from pos_google_pending where token_hash=${await digest(pending)} and expires_at>now() returning google_sub,email,name`;
+    check(g, "Sesi Google kedaluwarsa. Ulangi masuk dengan Google.", 401);
+    const [m] = await sql`insert into merchants(name,phone,approval,created_at,updated_at) values(${d.business},${d.phone},'pending',now(),now()) returning id`;
+    const [u] = await sql`insert into users(merchant_id,name,username,email,password,active,role,google_sub,google_email,created_at,updated_at) values(${m.id},${g.name},null,${g.email},${await hash(token(), c.env.APP_ENV === "test" ? 4 : 12)},false,'owner',${g.google_sub},${g.email},now(),now()) returning id`;
+    deleteCookie(c, pendingCookie, { path: "/", secure: true });
+    await audit(sql, m.id, null, "account.register_google", { owner: u.id });
+    return { ok: true, email: g.email, business: d.business };
+  });
+
 }

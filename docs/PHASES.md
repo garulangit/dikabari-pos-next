@@ -29,3 +29,11 @@ Layar React mengikuti acuan Laravel pada revisi `19d8ecb`. Lihat
 [keputusan tampilan](DESIGN.md). Pengujian lokal mencakup tiga lebar
 layar dan kedua mode warna. Review lead dan verifikasi perangkat fisik
 masih terbuka. Tidak ada perubahan status staging atau produksi.
+
+## Pengaturan Tampilan · Fase 2
+
+- 🧪 `feat/tampilan` dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Tema Klasik/Modern, mode katalog dan warna tersimpan per perangkat. Kerangka Modern sudah dapat dipakai. [Bukti lokal dan hasil uji](AUDIT-LOG.md#fase-2-tema-klasik-dan-kerangka-modern) siap untuk ditinjau pemilik.
+
+## Navigasi Modern · Fase 3
+
+- 🧪 `fase/3-navigasi-modern` dari `feat/tampilan` pada `cd6d4d5f3fe3025aab3b9b5d34bbb16c039611bb`. Tombol Kasir di tengah, tab Kasir/Servis sesuai izin, bar pesanan saat layar tegak dan dua kolom saat mendatar. [Hasil uji dan bukti layar](AUDIT-LOG.md#fase-3-navigasi-modern) siap untuk ditinjau pemilik. Belum merge atau deploy.

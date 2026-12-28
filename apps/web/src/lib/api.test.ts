@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { rp } from "./api";
 it("uses rupiah with no cents", () => expect(rp(35000)).toBe("Rp35.000"));
-import { price, type Product } from "@pos/shared";
+import { price, defaultModifiers, type Product } from "@pos/shared";
 it("requires variant, rejects double option and calculates additions in rupiah", () => {
   const p = {
     price: 5000,
@@ -40,4 +40,36 @@ it("neutralizes CSV formulas", () => {
       } as Report["rows"][number],
     ]),
   ).toContain("' =1");
+});
+
+it("grup wajib harus dipilih, topping boleh banyak, harga = dasar + selisih", () => {
+  const p = {
+    price: 18000,
+    variants: [],
+    modifiers: [
+      { name: "Ukuran", multiple: false, required: true, options: [{ name: "Reguler", price: 0 }, { name: "Large", price: 5000 }] },
+      { name: "Kemanisan", multiple: false, required: true, options: [{ name: "Normal", price: 0 }, { name: "Less Sugar", price: 0 }] },
+      { name: "Topping", multiple: true, required: false, options: [{ name: "Extra Shot", price: 8000 }, { name: "Jelly", price: 3000 }] },
+    ],
+  } as unknown as Product;
+  const l = { product_id: 1, catalog_key: "", quantity: 1, modifiers: [] as { group: number; option: number }[] };
+  // Tanpa pilihan wajib: ditolak.
+  expect(price(p, l)).toBeNull();
+  // Bawaan kasir: opsi pertama grup wajib, harga dasar.
+  expect(defaultModifiers(p)).toEqual([{ group: 0, option: 0 }, { group: 1, option: 0 }]);
+  expect(price(p, { ...l, modifiers: defaultModifiers(p) })?.price).toBe(18000);
+  // Large + Less Sugar + dua topping.
+  const full = price(p, { ...l, modifiers: [
+    { group: 0, option: 1 }, { group: 1, option: 1 },
+    { group: 2, option: 0 }, { group: 2, option: 1 },
+  ] });
+  expect(full?.price).toBe(18000 + 5000 + 8000 + 3000);
+  expect(full?.options).toEqual([
+    "Ukuran · Large", "Kemanisan · Less Sugar",
+    "Topping · Extra Shot", "Topping · Jelly",
+  ]);
+  // Dua pilihan di grup pilih-satu: ditolak.
+  expect(price(p, { ...l, modifiers: [
+    { group: 0, option: 0 }, { group: 0, option: 1 }, { group: 1, option: 0 },
+  ] })).toBeNull();
 });

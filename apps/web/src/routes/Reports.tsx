@@ -53,10 +53,13 @@ type Navigation = { dashboard: boolean; go: (id: string) => void };
 export function Reports({ dashboard, go }: Navigation) {
   const [preset, choose] = useState("month");
   const [range, set] = useState(period("month"));
-  const { data, error, refresh } = useLoad(
-    () => call(s.report, range),
-    JSON.stringify(range),
+  const key = JSON.stringify(range);
+  const { data: loaded, error, refresh } = useLoad(
+    async () => ({ key, report: await call(s.report, range) }),
+    key,
+    { clearOnLoad: true },
   );
+  const data = loaded?.key === key && !error ? loaded.report : undefined;
 
   return (
     <>
@@ -309,7 +312,7 @@ function Summary({
                       <i style={{ height: (100 * r.revenue) / maxDay + "%" }} />
                       <span>
                         {i % Math.ceil(series.length / 5) === 0
-                          ? r.day.slice(0, 5)
+                          ? hourly ? r.day.slice(0, 2) + ".00" : r.day.split("/").slice(0, 2).join("/")
                           : ""}
                       </span>
                       <b>
