@@ -626,3 +626,89 @@
   }
 }
 .display-save{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.display-save button{min-height:44px;padding-inline:18px}.display-save button:disabled{opacity:.55}
+
+/* Header Modern: identitas kiri, pencarian geser kanan */
+.modern-topbar .modern-brand,
+.modern-topbar .merchant-brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.modern-topbar .global-search {
+  margin-left: auto;
+  flex: 0 1 560px;
+}
+.modern-topbar .header-menu {
+  margin-left: 0;
+}
+.merchant-brand {
+  gap: 10px;
+}
+.merchant-brand > img,
+.merchant-initial {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.merchant-initial {
+  display: grid;
+  place-items: center;
+  background: var(--highlight);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 16px;
+}
+.merchant-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+.merchant-name b,
+.merchant-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+.merchant-name b {
+  font-size: 16px;
+}
+.merchant-name small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.current-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.current-logo > img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: var(--stroke);
+}
+@media (max-width: 700px) {
+  .merchant-name small {
+    display: none;
+  }
+  .merchant-name b {
+    max-width: 26vw;
+    font-size: 14px;
+  }
+  .modern-topbar .brand-text {
+    display: none;
+  }
+  .modern-topbar .global-search {
+    flex: 1 1 auto;
+  }
+}
+
+.brand-text{display:inline-flex;align-items:center}
+.brand-text b{margin-left:3px}
+.merchant-name b{color:var(--ink)}

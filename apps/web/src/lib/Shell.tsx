@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as s from "@pos/shared";
-import { call, date, rp } from "./api";
+import { base, call, date, rp } from "./api";
 import { readHistory, recordHistory, useShellTheme, type HistoryEntry } from "./view";
 import { Action } from "./ui";
 import { Mode } from "./Appearance";
@@ -11,7 +11,27 @@ export function Brand() {
   return (
     <span className="brand">
       <img width="34" height="34" src="/favicon.svg" alt="" />
-      DIKABARI<b>POS</b>
+      <span className="brand-text">
+        DIKABARI<b>POS</b>
+      </span>
+    </span>
+  );
+}
+function MerchantBrand({ u }: { u: s.User }) {
+  const name = u.business || "DIKABARI POS";
+  return (
+    <span className="merchant-brand">
+      {u.logo && u.merchant_id ? (
+        <img src={base + "/api/file/logo/" + u.merchant_id} alt="" />
+      ) : (
+        <span className="merchant-initial" aria-hidden="true">
+          {name.trim().charAt(0).toUpperCase()}
+        </span>
+      )}
+      <span className="merchant-name">
+        <b>{name}</b>
+        {u.address && <small>{u.address}</small>}
+      </span>
     </span>
   );
 }
@@ -402,6 +422,8 @@ export function Shell({
     go(target);
     window.scrollTo(0, 0);
   };
+  const mainPages = ["Dashboard", "Riwayat", "Kasir", "Katalog", "Akun", "Platform"];
+  const innerPage = !mainPages.includes(page);
   const status =
     connection === "Server tidak terhubung"
       ? "Terputus"
@@ -463,7 +485,7 @@ export function Shell({
           </div>
         </aside>
       )}
-      <header className="topbar no-print">
+      <header className={modern ? "topbar modern-topbar no-print" : "topbar no-print"}>
         {!modern && page === "Kasir" && (
           <button
             ref={trigger}
@@ -475,13 +497,25 @@ export function Shell({
             <Glyph name="layout-grid" /> Menu
           </button>
         )}
-        <button className="header-back" aria-label="Kembali" onClick={back}>
-          <Glyph name="arrow-left" />
-        </button>
-        {page === "Kasir" && (
-          <span className="register-brand">
-            <Brand />
-          </span>
+        {(!modern || innerPage) && (
+          <button className="header-back" aria-label="Kembali" onClick={back}>
+            <Glyph name="arrow-left" />
+          </button>
+        )}
+        {modern ? (
+          page === "Kasir" && u.business ? (
+            <MerchantBrand u={u} />
+          ) : (
+            <span className="modern-brand">
+              <Brand />
+            </span>
+          )
+        ) : (
+          page === "Kasir" && (
+            <span className="register-brand">
+              <Brand />
+            </span>
+          )
         )}
         <GlobalSearch
           tabs={tabs}

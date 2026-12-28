@@ -44,7 +44,10 @@ export function Settings({ u }: { u: s.User }) {
           />
           <Field label="Logo" name="logo" type="file" required={false} />
           {u.logo && (
-            <Field type="checkbox" label="Lepas logo" name="removeLogo" />
+            <div className="current-logo">
+              <img src={base + "/api/file/logo/" + u.merchant_id} alt="Logo usaha saat ini" />
+              <Field type="checkbox" label="Lepas logo" name="removeLogo" />
+            </div>
           )}
         </section>
         <div className="stack">
