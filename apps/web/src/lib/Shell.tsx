@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as s from "@pos/shared";
 import { call, date, rp } from "./api";
-import { readHistory, recordHistory, type HistoryEntry } from "./view";
+import { readHistory, recordHistory, useShellTheme, type HistoryEntry } from "./view";
 import { Action } from "./ui";
 import { Mode } from "./Appearance";
 import { Notifications } from "./Notifications";
@@ -27,6 +27,86 @@ const links: Record<string, [string, GlyphName]> = {
   Platform: ["Kelola usaha", "store"],
   Akun: ["Pengaturan", "settings"],
 };
+
+function SignOut() {
+  return (
+    <Action
+      run={async () => {
+        await call(s.logout, {});
+        location.replace("/login");
+      }}
+    >
+      <Glyph name="log-out" /> Keluar
+    </Action>
+  );
+}
+
+// Isi setiap kelompok selalu disaring dengan daftar menu yang diizinkan.
+const groups: { title: string; icon: GlyphName; pages: string[] }[] = [
+  { title: "Platform", icon: "store", pages: ["Platform"] },
+  { title: "Home", icon: "layout-dashboard", pages: ["Dashboard", "Laporan"] },
+  { title: "Transaksi", icon: "receipt-text", pages: ["Riwayat", "Sif"] },
+  { title: "Kasir", icon: "monitor-smartphone", pages: ["Kasir"] },
+  { title: "Katalog", icon: "package", pages: ["Katalog", "Stok"] },
+  { title: "Pengaturan", icon: "settings", pages: ["Akun", "Servis"] },
+];
+
+function ModernNav({
+  tabs,
+  page,
+  navigate,
+}: {
+  tabs: string[];
+  page: string;
+  navigate: (id: string) => void;
+}) {
+  const allowed = groups
+    .map((group) => ({
+      ...group,
+      pages: group.pages.filter((id) => tabs.includes(id)),
+    }))
+    .filter((group) => group.pages.length);
+  const active = allowed.find((group) => group.pages.includes(page));
+  const settings = active?.pages.includes("Akun");
+  return (
+    <>
+      {active && (active.pages.length > 1 || settings) && (
+        <div className="modern-sections no-print">
+          {active.pages.length > 1 && (
+            <nav aria-label={"Pilihan " + active.title}>
+              {active.pages.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-section={id}
+                  aria-current={page === id ? "page" : undefined}
+                  onClick={() => navigate(id)}
+                >
+                  {id === "Akun" ? "Akun" : id === "Servis" ? "Tiket servis" : links[id][0]}
+                </button>
+              ))}
+            </nav>
+          )}
+          {settings && <SignOut />}
+        </div>
+      )}
+      <nav className="modern-nav no-print" aria-label="Menu utama">
+        {allowed.map((group) => (
+          <button
+            key={group.title}
+            type="button"
+            data-menu={group.pages[0]}
+            aria-current={active === group ? "page" : undefined}
+            onClick={() => navigate(group.pages[0])}
+          >
+            <Glyph name={group.icon} size={20} />
+            {group.title}
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
 
 type SearchProps = {
   tabs: string[];
@@ -214,6 +294,8 @@ export function Shell({
   connection: string;
   children: ReactNode;
 }) {
+  const [theme] = useShellTheme();
+  const modern = theme === "modern";
   const owner = u.role === "owner";
   const tabs =
     u.role === "superadmin"
@@ -235,6 +317,10 @@ export function Shell({
     id === "Katalog" && u.repairs_enabled ? "Produk & Jasa" : links[id][0];
   const [open, toggle] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.layout = modern ? "modern" : "side";
+    if (modern) toggle(false);
+  }, [modern]);
   const close = () => {
     toggle(false);
     trigger.current?.focus();
@@ -248,6 +334,7 @@ export function Shell({
     return () => window.removeEventListener("keydown", escape);
   }, [open]);
   useEffect(() => {
+    if (modern) return;
     let x0 = 0,
       y0 = 0,
       drag = false;
@@ -283,8 +370,10 @@ export function Shell({
       window.removeEventListener("touchstart", start);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", end);
+      root.style.removeProperty("--sidebar-w");
+      delete root.dataset.dragging;
     };
-  }, []);
+  }, [modern]);
   const stack = useRef<string[]>([]);
   const prev = useRef(page);
   useEffect(() => {
@@ -323,56 +412,53 @@ export function Shell({
         void el;
       }}
     >
-      {open && <button className="scrim no-print" aria-label="Tutup panel" onClick={close} />}
-      <aside id="sidebar" className="sidebar no-print">
-        <div className="brand-row">
-          <Brand />
-          <button onClick={close} aria-label="Tutup menu">
-            <span aria-hidden="true" style={{ fontSize: "1.4rem", lineHeight: 1 }}>
-              ‹
-            </span>
-          </button>
-        </div>
-        <div className="shop">
-          <Glyph name="store" />
-          <div>
-            <b>{u.business || "DIKABARI"}</b>
-            <small>{owner ? "Pemilik" : u.role === "cashier" ? "Kasir" : "Superadmin"}</small>
-          </div>
-        </div>
-        <nav aria-label="Menu utama">
-          {tabs.map((id) => (
-            <button
-              key={id}
-              aria-label={label(id)}
-              title={label(id)}
-              data-menu={id}
-              aria-current={id === page ? "page" : undefined}
-              onClick={() => navigate(id)}
-            >
-              <Glyph name={links[id][1]} />
-              <span>{label(id)}</span>
+      {!modern && open && (
+        <button className="scrim no-print" aria-label="Tutup panel" onClick={close} />
+      )}
+      {!modern && (
+        <aside id="sidebar" className="sidebar no-print">
+          <div className="brand-row">
+            <Brand />
+            <button onClick={close} aria-label="Tutup menu">
+              <span aria-hidden="true" style={{ fontSize: "1.4rem", lineHeight: 1 }}>
+                ‹
+              </span>
             </button>
-          ))}
-        </nav>
-        <div className="logout">
-          {u.role !== "superadmin" && u.until && (
-            <small>
-              {u.enabled ? "Aktif hingga" : "Akses berakhir"} <b>{date(u.until)}</b>
-            </small>
-          )}
-          <Action
-            run={async () => {
-              await call(s.logout, {});
-              location.replace("/login");
-            }}
-          >
-            <Glyph name="log-out" /> Keluar
-          </Action>
-        </div>
-      </aside>
+          </div>
+          <div className="shop">
+            <Glyph name="store" />
+            <div>
+              <b>{u.business || "DIKABARI"}</b>
+              <small>{owner ? "Pemilik" : u.role === "cashier" ? "Kasir" : "Superadmin"}</small>
+            </div>
+          </div>
+          <nav aria-label="Menu utama">
+            {tabs.map((id) => (
+              <button
+                key={id}
+                aria-label={label(id)}
+                title={label(id)}
+                data-menu={id}
+                aria-current={id === page ? "page" : undefined}
+                onClick={() => navigate(id)}
+              >
+                <Glyph name={links[id][1]} />
+                <span>{label(id)}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="logout">
+            {u.role !== "superadmin" && u.until && (
+              <small>
+                {u.enabled ? "Aktif hingga" : "Akses berakhir"} <b>{date(u.until)}</b>
+              </small>
+            )}
+            <SignOut />
+          </div>
+        </aside>
+      )}
       <header className="topbar no-print">
-        {page === "Kasir" && (
+        {!modern && page === "Kasir" && (
           <button
             ref={trigger}
             className="register-menu"
@@ -417,12 +503,13 @@ export function Shell({
         </button>
         <Notifications />
         <Mode />
-        {page === "Kasir" && (
+        {!modern && page === "Kasir" && (
           <button className="primary header-shift" onClick={() => navigate("Sif")}>
             <Glyph name="clock-3" size={18} /> Sif
           </button>
         )}
       </header>
+      {modern && <ModernNav tabs={tabs} page={page} navigate={navigate} />}
       <div className="content stack">{children}</div>
     </div>
   );

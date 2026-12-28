@@ -1,56 +1,46 @@
-import { useRegisterLayout, useViewMode } from "./view";
-import { useEffect, useState } from "react";
-
+import { useLayoutEffect } from "react";
+import { useColorMode, useShellTheme, useViewMode } from "./view";
 import { Glyph } from "./Glyph";
+
 export function Mode() {
-  const [theme, set] = useState(() => localStorage.theme);
-  const [system, follow] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
-  useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const change = () => follow(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
-  const dark = theme === "dark" || (theme !== "light" && system);
-  const next = dark ? "terang" : "gelap";
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+  const [color, setColor] = useColorMode();
+  const dark = color === "dark";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = color;
+  }, [color]);
   return (
     <button
-      aria-label={"Mode " + next}
-      onClick={() => {
-        const preference = dark ? "light" : "dark";
-        localStorage.theme = preference;
-        set(preference);
-      }}
+      aria-label={dark ? "Mode terang" : "Mode gelap"}
+      onClick={() => setColor(dark ? "light" : "dark")}
     >
       <Glyph name={dark ? "sun" : "moon"} />
     </button>
   );
 }
+
 export function Layout() {
-  const { layout, preference, setLayout } = useRegisterLayout();
+  const [theme, setTheme] = useShellTheme();
   const [view, setView] = useViewMode();
+  const [color, setColor] = useColorMode();
   return (
     <section className="card display-settings">
       <div>
-        <h2>Susunan kasir</h2>
-        <p className="muted">Pilihan otomatis tersimpan di perangkat ini.</p>
+        <h2>Tema</h2>
+        <p className="muted">Pilihan tersimpan di perangkat ini.</p>
       </div>
-      <div className="display-choices" role="group" aria-label="Susunan kasir">
+      <div className="display-choices" role="group" aria-label="Tema">
         {(
           [
-            ["bottom", "Menu di bawah", "Pesanan di bawah katalog"],
-            ["columns", "Dua kolom", "Pesanan di kanan katalog"],
+            ["classic", "Klasik", "Menu di kiri"],
+            ["modern", "Modern", "Menu di bawah"],
           ] as const
         ).map(([key, label, hint]) => (
           <button
             key={key}
             type="button"
-            aria-pressed={preference === key}
+            aria-pressed={theme === key}
             aria-label={label}
-            onClick={() => setLayout(key)}
+            onClick={() => setTheme(key)}
           >
             <span aria-hidden="true" className={"preview " + key}>
               <i />
@@ -61,22 +51,19 @@ export function Layout() {
               <i />
               <b />
             </span>
-            <strong>{label}</strong>
+            <strong>
+              {label}
+              {theme === key && <Glyph name="check" size={16} />}
+            </strong>
             <small>{hint}</small>
           </button>
         ))}
       </div>
-      {layout !== preference && (
-        <p role="status" className="notice">
-          Dua kolom tersimpan. Saat layar sempit, pesanan tetap di bawah. Coba putar perangkat ke
-          posisi mendatar.
-        </p>
-      )}
       <div>
-        <h2>Tampilan katalog</h2>
+        <h2>Mode katalog</h2>
         <p className="muted">Berlaku di Kasir, Produk dan Stok.</p>
       </div>
-      <div className="display-choices" role="group" aria-label="Tampilan katalog">
+      <div className="display-choices" role="group" aria-label="Mode katalog">
         {(["Kotak", "Baris"] as const).map((mode) => (
           <button
             key={mode}
@@ -86,6 +73,20 @@ export function Layout() {
           >
             <Glyph name={mode === "Kotak" ? "layout-grid" : "list"} size={18} />
             {mode}
+          </button>
+        ))}
+      </div>
+      <h2>Mode warna</h2>
+      <div className="display-choices" role="group" aria-label="Mode warna">
+        {(["light", "dark"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={color === mode}
+            onClick={() => setColor(mode)}
+          >
+            <Glyph name={mode === "light" ? "sun" : "moon"} size={18} />
+            {mode === "light" ? "Terang" : "Gelap"}
           </button>
         ))}
       </div>

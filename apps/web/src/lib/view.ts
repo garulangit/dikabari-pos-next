@@ -3,13 +3,16 @@ import { useSyncExternalStore } from "react";
 export type ViewMode = "Kotak" | "Baris";
 export type RegisterLayout = "bottom" | "columns";
 const VIEW = "pos-view";
-const LAYOUT = "pos-register-layout";
+export type ShellTheme = "classic" | "modern";
+type ColorMode = "light" | "dark";
+const SHELL = "pos-shell-theme";
+const COLOR = "theme";
 const changed = "pos-display-change";
-const wide = "(min-width: 640px)";
-const landscape = wide + " and (orientation: landscape)";
+const landscape = "(min-width: 640px) and (orientation: landscape)";
+const systemDark = "(prefers-color-scheme: dark)";
 
 function watch(onChange: () => void) {
-  const media = [matchMedia(wide), matchMedia(landscape)];
+  const media = [matchMedia(landscape), matchMedia(systemDark)];
   media.forEach((query) => query.addEventListener("change", onChange));
   addEventListener(changed, onChange);
   addEventListener("storage", onChange);
@@ -25,25 +28,35 @@ function save(key: string, value: string) {
   dispatchEvent(new Event(changed));
 }
 
-export function useViewMode() {
-  const view = useSyncExternalStore<ViewMode>(watch, () =>
-    localStorage.getItem(VIEW) === "Baris" ? "Baris" : "Kotak",
+function useChoice<T extends string>(key: string, initial: T, alternative: T) {
+  const value = useSyncExternalStore<T>(watch, () =>
+    localStorage.getItem(key) === alternative ? alternative : initial,
   );
-  return [view, (mode: ViewMode) => save(VIEW, mode)] as const;
+  return [value, (next: T) => save(key, next)] as const;
+}
+
+export function useViewMode() {
+  return useChoice<ViewMode>(VIEW, "Kotak", "Baris");
+}
+
+export function useShellTheme() {
+  return useChoice<ShellTheme>(SHELL, "classic", "modern");
+}
+
+export function useColorMode() {
+  const color = useSyncExternalStore<ColorMode>(watch, () => {
+    const stored = localStorage.getItem(COLOR);
+    if (stored === "light" || stored === "dark") return stored;
+    return matchMedia(systemDark).matches ? "dark" : "light";
+  });
+  return [color, (value: ColorMode) => save(COLOR, value)] as const;
 }
 
 export function useRegisterLayout() {
-  const preference = useSyncExternalStore<RegisterLayout>(watch, () => {
-    const saved = localStorage.getItem(LAYOUT);
-    if (saved === "bottom" || saved === "columns") return saved;
-    return matchMedia(landscape).matches ? "columns" : "bottom";
-  });
-  const fits = useSyncExternalStore(watch, () => matchMedia(wide).matches);
-  return {
-    preference,
-    layout: fits ? preference : "bottom",
-    setLayout: (mode: RegisterLayout) => save(LAYOUT, mode),
-  };
+  const layout = useSyncExternalStore<RegisterLayout>(watch, () =>
+    matchMedia(landscape).matches ? "columns" : "bottom",
+  );
+  return { layout };
 }
 
 export type HistoryEntry = { page: string; label: string; at: number };
