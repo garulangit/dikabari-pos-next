@@ -355,15 +355,61 @@ export function Receipt({
   return (
     <div className="stack mx-auto">
       <article className="paper" style={{ width: width + "mm" }}>
-        {u.logo && (
-          <img
-            className="size-14 object-contain"
-            alt=""
-            crossOrigin="use-credentials"
-            src={base + "/api/file/logo/" + u.merchant_id}
-          />
-        )}
-        {lines}
+        <div className="receipt-head">
+          {u.logo && (
+            <img
+              className="receipt-logo"
+              alt=""
+              crossOrigin="use-credentials"
+              src={base + "/api/file/logo/" + u.merchant_id}
+            />
+          )}
+          {u.business && <div className="receipt-business">{u.business}</div>}
+          {u.address && <div>{u.address}</div>}
+          {u.phone && <div>{u.phone}</div>}
+          {s.queueLabel(r.queue_number) && (
+            <div className="receipt-queue">ANTRIAN {s.queueLabel(r.queue_number)}</div>
+          )}
+          <div>{r.number}</div>
+          <div>{date(r.created_at)}</div>
+          <div>{r.cashier_name}</div>
+          <div>{r.order_type === "takeaway" ? "Bungkus" : "Di tempat"}</div>
+          {r.repair_reference && <div>{r.repair_reference}</div>}
+          <div>
+            {r.status === "completed"
+              ? "LUNAS"
+              : r.status === "cancelled"
+                ? "DIBATALKAN"
+                : "DIKEMBALIKAN"}
+          </div>
+          {r.refund_reason && <div>{r.refund_reason}</div>}
+        </div>
+        <div className="receipt-sep">------------------------</div>
+        {r.items.map((i, n) => (
+          <div className="receipt-item" key={n}>
+            <div className="receipt-row">
+              <span>{i.name}</span>
+              <span>{rp(i.quantity * i.price)}</span>
+            </div>
+            {i.options?.length ? <div className="receipt-sub">{i.options.join(", ")}</div> : null}
+            {i.note && <div className="receipt-sub">{i.note}</div>}
+            <div className="receipt-sub">
+              {i.quantity} × {rp(i.price)}
+            </div>
+          </div>
+        ))}
+        <div className="receipt-sep">------------------------</div>
+        <div className="receipt-row"><span>Subtotal</span><span>{rp(r.subtotal)}</span></div>
+        <div className="receipt-row"><span>Diskon</span><span>{rp(r.discount)}</span></div>
+        <div className="receipt-row receipt-total"><span>TOTAL</span><span>{rp(r.total)}</span></div>
+        {r.deposit ? (
+          <div className="receipt-row"><span>DP {r.deposit_method}</span><span>{rp(r.deposit)}</span></div>
+        ) : null}
+        <div className="receipt-row">
+          <span>{r.payment_method.toUpperCase()}</span><span>{rp(r.paid)}</span>
+        </div>
+        <div className="receipt-row"><span>Kembali</span><span>{rp(r.change)}</span></div>
+        {u.receipt_footer && <div className="receipt-foot">{u.receipt_footer}</div>}
       </article>
       <div className="row">
         <select

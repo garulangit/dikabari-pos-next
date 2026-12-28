@@ -186,12 +186,59 @@ button[type="submit"] {
 .paper {
   margin: auto;
   max-width: 100%;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--paper);
   color: var(--print);
   font: 12px/1.45 monospace;
   padding: 3mm;
+}
+.receipt-head {
+  text-align: center;
+}
+.receipt-logo {
+  display: block;
+  width: 14mm;
+  height: 14mm;
+  object-fit: contain;
+  margin: 0 auto 1mm;
+  background: transparent;
+  filter: grayscale(1) contrast(1.7) brightness(1.05);
+  mix-blend-mode: multiply;
+}
+.receipt-business {
+  font-weight: 700;
+  font-size: 14px;
+}
+.receipt-queue {
+  font-weight: 700;
+}
+.receipt-sep {
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.receipt-item {
+  margin: 1mm 0;
+}
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 3mm;
+}
+.receipt-row > span:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.receipt-sub {
+  padding-left: 3mm;
+}
+.receipt-total {
+  font-weight: 700;
+}
+.receipt-foot {
+  text-align: center;
+  margin-top: 2mm;
+  white-space: pre-wrap;
 }
 @media print {
   body:has(.paper) * {
