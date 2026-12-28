@@ -87,6 +87,7 @@ export async function serve() {
         await click("Tampilan");
         await click("Modern");
         await click("Baris");
+        await page.locator('[data-menu="Kasir"]').click();
         await page.locator('[data-section="Servis"]').click();
         await page
           .getByRole("button", { name: /Dibatalkan/ })
@@ -171,6 +172,9 @@ async function checkThemes(page: Page, origin: string, password: string) {
   await click("Masuk");
   for (const theme of ["Klasik", "Modern"]) {
     await selectTheme(theme);
+    if (theme === "Modern") {
+      expect(await page.locator(".order-bar .primary").isDisabled()).toBe(true);
+    }
     const pick = (name: string) =>
       page.locator(".shelf .product-name").filter({ hasText: name }).click();
     await pick("Ayam");
@@ -210,7 +214,13 @@ async function checkThemes(page: Page, origin: string, password: string) {
     await click("Hapus item");
     await page.getByRole("tab", { name: /Hold/ }).click();
     await click("Lanjutkan");
-    await page.locator(".checkout").click();
+    if (theme === "Modern") {
+      await click("Kembali ke menu");
+      expect(await page.locator(".jump").innerText()).toContain("Rp32.000");
+      await click("Bayar");
+    } else {
+      await page.locator(".checkout").click();
+    }
     await click("Pas");
     await click("Bayar Rp32.000");
     const receipt = await page.locator(".paper").innerText();

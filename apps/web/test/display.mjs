@@ -122,6 +122,20 @@ const data = {
   heartbeat: { ok: true },
   health: { ok: true, env: "test", monthly_price: 35000, trial_days: 14 },
   terminal: { shift: 1, scope: crypto.randomUUID(), products, frequent: [1, 2, 3], next_queue: 8 },
+  repairs: { tickets: [], customers: [], techs: [] },
+  "repairs/config": {
+    repairs_enabled: true,
+    repair_slug: null,
+    repair_prefix: "KD",
+    repair_phone: null,
+    repair_show_logo: false,
+    repair_terms: null,
+    repair_message: null,
+    repair_warranty_days: 0,
+    repair_labels: ["Perangkat", "Merek", "Model", "Seri"],
+    repair_fields: [],
+    repair_categories: [],
+  },
   products,
   shifts: [],
   sales: rows,
@@ -307,12 +321,35 @@ async function check(width, height) {
     const navLabels = () => page.locator(".modern-nav button").allInnerTexts();
     assert.deepEqual(await navLabels(), ["Home", "Transaksi", "Kasir", "Katalog", "Pengaturan"]);
     assert.equal(await page.locator(".sidebar").count(), 0);
-    assert.equal(await page.locator("[data-section=Servis]").count(), 1);
+    assert.equal(await page.locator("[data-section=Servis]").count(), 0);
     assert.equal(await button("Modern").getAttribute("aria-pressed"), "true");
     await capture("tampilan-modern");
     const navY = (await size(".modern-nav")).y;
+    const checkCenter = async () => {
+      const center = await size(".modern-nav [data-menu=Kasir]");
+      const cart = await size(".modern-nav [data-menu=Kasir] .nav-symbol");
+      const side = await size(".modern-nav [data-menu=Riwayat] .nav-symbol");
+      assert.ok(Math.abs(center.x + center.width / 2 - width / 2) <= 1);
+      assert.ok(cart.y < side.y && cart.height > side.height);
+    };
+    await checkCenter();
+    assert.ok(
+      await page
+        .locator(".modern-nav button")
+        .evaluateAll((els) =>
+          els.every((el) => el.clientHeight >= 48 && el.scrollWidth <= el.clientWidth),
+        ),
+    );
     await click(".modern-nav [data-menu=Kasir]");
     await find(grid).waitFor();
+    assert.deepEqual(await page.locator(".register-tabs button").allInnerTexts(), [
+      "Kasir",
+      "Servis",
+    ]);
+    assert.equal(await find(".register-tabs [aria-current]").innerText(), "Kasir");
+    const tabs = await size(".register-tabs");
+    const chips = await size(".chips");
+    assert.ok(tabs.y + tabs.height <= chips.y && chips.y + chips.height <= (await size(grid)).y);
     assert.equal(
       await find(".terminal").getAttribute("data-layout-mode"),
       bottom ? "bottom" : "columns",
@@ -321,13 +358,58 @@ async function check(width, height) {
     const modernPanel = await size(".basket");
     assert.ok(modernPanel.y + modernPanel.height <= navY);
     await capture("kasir-modern");
-    if (bottom) await click(".jump");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("kasir-modern-gelap");
+    await page.emulateMedia({ colorScheme: "light" });
+    await click("[data-section=Servis]");
+    await button("Terima servis").waitFor();
+    assert.equal(await find(".modern-nav [aria-current]").innerText(), "Kasir");
+    assert.equal(await find(".register-tabs [aria-current]").innerText(), "Servis");
+    await capture("servis-modern");
+    await click("[data-section=Kasir]");
+    await find(grid).waitFor();
+    assert.match(await find(bottom ? ".jump" : ".checkout").innerText(), /Rp60.000/);
+    assert.equal(await page.locator(".order-bar").count(), bottom ? 1 : 0);
+    await find(".catalog-scroll").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    assert.equal((await size(".chips")).y, chips.y);
+    assert.equal((await size(".basket")).y, modernPanel.y);
+    await find(".catalog-scroll").evaluate((el) => (el.scrollTop = 0));
+    if (bottom) {
+      assert.match(await find(".jump").innerText(), /3 item/);
+      await button("Bayar").click();
+      assert.match(await find(".pay-dialog[open]").innerText(), /3 item\s*Rp60.000/);
+      await button("Tutup pembayaran").click();
+      await click(".jump");
+    }
+    assert.equal(await page.locator(".basket-tabs [role=tab]").count(), 2);
     await capture("pesanan-modern");
+    await click(".discount-toggle");
+    const discount = page.getByLabel("Diskon rupiah");
+    await discount.fill("1000");
+    assert.match(await find(".checkout").innerText(), /Rp59.000/);
+    const discounted = await size(".checkout");
+    assert.ok(discounted.y + discounted.height <= navY, "Bar bayar tertutup ketika mengisi diskon");
+    if (bottom) {
+      await click(".return-menu");
+      assert.match(await find(".jump").innerText(), /Rp59.000/);
+      await click(".jump");
+    }
+    await discount.fill("0");
+    await click(".discount-toggle");
     await click(".edit-line");
     await page.locator("input[name=g0]").nth(5).check();
     await page.emulateMedia({ colorScheme: "dark" });
     if (bottom) await click(".recap-toggle");
     await capture("submenu-gelap");
+    assert.ok(
+      await find(".options-add").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.bottom <= innerHeight &&
+          el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        );
+      }),
+    );
     await click(".options-add");
     assert.match(await find(".checkout").innerText(), /Rp62.000/);
     await page.emulateMedia({ colorScheme: "light" });
@@ -447,37 +529,42 @@ async function check(width, height) {
     assert.ok(await find(".options-add").isEnabled());
     await page.keyboard.press("Escape");
     await find(".product-options").waitFor({ state: "hidden" });
-    const line =
-      (await find(".terminal").getAttribute("data-layout-mode")) === "bottom"
-        ? ".dock-item"
-        : ".edit-line";
-    await page.locator(line).nth(1).click();
+    if (bottom) await click(".jump");
+    await page.locator(".edit-line").nth(1).click();
     await find(".product-options").waitFor();
     assert.ok((await size(".product-options")).height < Math.min(500, height));
     await find("input[name=qty]").fill("1000");
     assert.ok(await find(".options-add").isDisabled());
     await find("input[name=qty]").fill("999");
     await click(".options-add");
+    if (bottom) await click(".return-menu");
     await page.locator(grid).nth(1).click();
     await page.getByText(/Batas 999 item/).waitFor();
     if (width === 390) {
-      await click(".modern-nav [data-menu=Akun]");
-      await find(".subnav").waitFor();
       user = { ...data.me, role: "cashier", permissions: {} };
       await page.reload();
-      await find(".modern-nav").waitFor();
+      await find(grid).waitFor();
       assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Pengaturan"]);
-      assert.equal(await page.locator("[data-section=Servis]").count(), 0);
+      await checkCenter();
+      assert.equal(await page.locator(".register-tabs").count(), 0);
+      user = { ...user, permissions: { stok: true, servis: true } };
+      await page.reload();
+      await find(grid).waitFor();
+      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Katalog", "Pengaturan"]);
+      await checkCenter();
+      assert.equal(await page.locator("[data-section=Servis]").count(), 1);
       user = {
         ...user,
         permissions: { stok: true, laporan: true, servis: true },
         repairs_enabled: false,
       };
       await page.reload();
-      await find(".modern-nav").waitFor();
-      assert.equal(await page.locator("[data-section=Servis]").count(), 0);
+      await find(grid).waitFor();
+      assert.equal(await page.locator(".register-tabs").count(), 0);
       assert.equal(await page.locator(".modern-nav [data-menu=Stok]").innerText(), "Katalog");
       assert.equal(await page.locator(".modern-nav [data-menu=Laporan]").innerText(), "Home");
+      await click(".modern-nav [data-menu=Akun]");
+      await find(".subnav").waitFor();
       user = { ...data.me, role: "superadmin", merchant_id: null };
       await page.reload();
       await find(".modern-nav").waitFor();
