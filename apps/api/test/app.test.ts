@@ -838,12 +838,70 @@ if (process.env.POS_TEST_BROWSER)
       expect(Buffer.from(await obj.arrayBuffer()).toString("base64")).toBe(
         photo,
       );
+      // The second test merchant has its own empty catalog and shift.
+      const second = await send("login", { username: "duaa", password: pass });
+      expect(second.status).toBe(200);
+      const secondCookie = second.headers.get("set-cookie")!.split(";")[0];
+      const create = async (path: string, body: unknown) => {
+        const result = await send(path, body, secondCookie);
+        expect(result.status).toBe(200);
+        return ((await result.json()) as { id: number }).id;
+      };
+      const shift = await create("shifts/open", { cash: 0 });
+      const chicken = await create("products/save", {
+        ...item,
+        photo,
+        name: "Ayam",
+        sku: "ayam",
+        category: "Lauk",
+        modifiers: [
+          {
+            name: "Ekstra",
+            multiple: false,
+            options: [{ name: "Saus", price: 1000 }],
+          },
+        ],
+      });
+      await create("products/save", {
+        ...item,
+        name: "Seblak",
+        price: 15000,
+        sku: "seblak",
+        category: "Makanan",
+        choose_on_click: true,
+        variants: [],
+        modifiers: [
+          {
+            name: "Level pedas",
+            required: true,
+            multiple: false,
+            options: [0, 1, 2].map((n) => ({
+              name: "Level " + n,
+              price: n * 1000,
+            })),
+          },
+          {
+            name: "Topping",
+            multiple: true,
+            options: [{ name: "Ayam", price: 2000, image_product_id: chicken }],
+          },
+        ],
+      });
       await site.test(worker, pass);
+      const terminal = (await post("terminal", {}, other)).result;
+      expect(terminal.shift).toBe(shift);
+      expect(terminal.products.map((p: { stock: number }) => p.stock)).toEqual([
+        8, 8,
+      ]);
+      const sales = (await post("sales", { q: "" }, other)).result;
+      expect(sales.map((s: { total: number }) => s.total)).toEqual([
+        32000, 32000,
+      ]);
     } finally {
       site.close();
       await worker.dispose();
     }
-  }, 30000);
+  }, 60000);
 it("revokes email account sessions and consumes a recovery link exactly once", async () => {
   const email = "qa@example.test";
   await post(

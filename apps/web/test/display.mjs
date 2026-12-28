@@ -167,6 +167,7 @@ async function check(width, height) {
   await page.clock.setFixedTime(new Date("2026-11-20T06:00:00Z"));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  let user = data.me;
   const failures = new Set();
   const notifications = [
     [
@@ -200,6 +201,7 @@ async function check(width, height) {
           status: 503,
           json: { error: { code: "internal", message: "Layanan tidak tersedia" } },
         });
+      if (key === "me") return route.fulfill({ json: user });
       if (key === "notifications/read") {
         const { keys, ids } = route.request().postDataJSON();
         for (const n of notifications)
@@ -230,6 +232,9 @@ async function check(width, height) {
   };
   const size = async (q) => find(q).boundingBox();
   const capture = async (name) => {
+    if (name.startsWith("tampilan") && height < 550) {
+      await find(".display-settings").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    }
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(1, 1);
     await page.evaluate(
@@ -275,7 +280,8 @@ async function check(width, height) {
     await page.locator(grid).nth(1).click();
     await page.locator(grid).nth(2).click();
     await find(".order-lines > :nth-child(3)").waitFor();
-    await capture("kasir");
+    assert.equal(await find("html").getAttribute("data-layout"), "side");
+    await capture("kasir-klasik");
     const panel = await size(".basket");
     const shelf = await size(".catalog-col");
     assert.ok(bottom ? shelf.y + shelf.height <= panel.y : shelf.x + shelf.width <= panel.x);
@@ -285,8 +291,38 @@ async function check(width, height) {
       await find(".shelf .star").evaluate((el) => el.offsetWidth >= 44 && el.offsetHeight >= 44),
     );
     if (bottom) await click(".jump");
-    await capture("pesanan");
+    await capture("pesanan-klasik");
     assert.ok(await find(".basket").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (bottom) await click(".return-menu");
+    await go("akun", ".subnav");
+    await button("Tampilan").click();
+    assert.equal(await button("Klasik").getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await page.getByRole("group", { name: "Tema", exact: true }).getByRole("button").count(),
+      2,
+    );
+    await capture("tampilan-klasik");
+    await button("Modern").click();
+    await find(".modern-nav").waitFor();
+    const navLabels = () => page.locator(".modern-nav button").allInnerTexts();
+    assert.deepEqual(await navLabels(), ["Home", "Transaksi", "Kasir", "Katalog", "Pengaturan"]);
+    assert.equal(await page.locator(".sidebar").count(), 0);
+    assert.equal(await page.locator("[data-section=Servis]").count(), 1);
+    assert.equal(await button("Modern").getAttribute("aria-pressed"), "true");
+    await capture("tampilan-modern");
+    const navY = (await size(".modern-nav")).y;
+    await click(".modern-nav [data-menu=Kasir]");
+    await find(grid).waitFor();
+    assert.equal(
+      await find(".terminal").getAttribute("data-layout-mode"),
+      bottom ? "bottom" : "columns",
+    );
+    assert.match(await find(bottom ? ".jump" : ".checkout").innerText(), /Rp60.000/);
+    const modernPanel = await size(".basket");
+    assert.ok(modernPanel.y + modernPanel.height <= navY);
+    await capture("kasir-modern");
+    if (bottom) await click(".jump");
+    await capture("pesanan-modern");
     await click(".edit-line");
     await page.locator("input[name=g0]").nth(5).check();
     await page.emulateMedia({ colorScheme: "dark" });
@@ -309,13 +345,15 @@ async function check(width, height) {
       "pay",
       Math.round(pay.y + pay.height),
     );
-    assert.ok(items.height >= 48 && pay.y + pay.height <= height);
+    assert.ok(items.height >= 48 && pay.y + pay.height <= navY);
     await find(".order-lines").evaluate((el) => (el.scrollTop = el.scrollHeight));
     assert.equal((await size(".checkout")).y, pay.y);
     if (bottom) await click(".return-menu");
     await click(".notif-wrap>button");
     await click(".notif-history-toggle");
     await capture("notifikasi");
+    const notif = await size(".notif-panel");
+    assert.ok(notif.y + notif.height <= navY);
     await click(".notif-close");
     await page.getByText(/Riwayat notifikasi .2./).waitFor();
     failures.add("notifications/read");
@@ -323,13 +361,16 @@ async function check(width, height) {
     await find(".notif-panel [role=alert]").waitFor();
     await page.keyboard.press("Escape");
     await find(".notif-panel").waitFor({ state: "hidden" });
-    await go("katalog", ".catalog-list article");
+    await click(".modern-nav [data-menu=Katalog]");
+    await find(".catalog-list article").waitFor();
     await capture("produk");
     assert.ok((await size(".catalog-list h3")).width > 75);
-    await go("stok", ".inventory-list button");
+    await click("[data-section=Stok]");
+    await find(".inventory-list button").waitFor();
     await capture("stok");
     assert.ok((await size(".inventory-list button span")).width > 80);
-    await go("dashboard", ".trend");
+    await click(".modern-nav [data-menu=Dashboard]");
+    await find(".trend").waitFor();
     await capture("dashboard");
     assert.ok(
       await find(".trend").evaluate(
@@ -338,7 +379,8 @@ async function check(width, height) {
           getComputedStyle(el).overflowY !== "hidden",
       ),
     );
-    await go("laporan", ".metrics");
+    await click("[data-section=Laporan]");
+    await find(".metrics").waitFor();
     await capture("laporan");
     failures.add("reports");
     await button("Hari ini").click();
@@ -348,28 +390,28 @@ async function check(width, height) {
     await button("Coba lagi").click();
     await find(".metrics").waitFor();
     assert.ok(await button("Unduh CSV").isEnabled());
-    await go("akun", ".subnav");
+    await click(".modern-nav [data-menu=Riwayat]");
+    await find('input[aria-label="Nomor struk"]').waitFor();
+    await click("[data-section=Sif]");
+    await find("[data-page=Sif]").waitFor();
+    await click(".modern-nav [data-menu=Akun]");
     await button("Tampilan").click();
-    await capture("tampilan");
-    assert.equal(
-      await page.getByRole("group", { name: "Susunan kasir" }).getByRole("button").count(),
-      2,
-    );
-    await button(bottom ? "Dua kolom" : "Menu di bawah").click();
     await button("Baris").click();
+    await button("Gelap").click();
+    assert.equal(await find("html").getAttribute("data-theme"), "dark");
+    await button("Mode terang").click();
+    assert.equal(await button("Terang").getAttribute("aria-pressed"), "true");
     failures.add("notifications");
     await page.reload();
     await go("kasir", ".shelf.list");
     assert.equal(
       await find(".terminal").getAttribute("data-layout-mode"),
-      width >= 640 && bottom ? "columns" : "bottom",
+      bottom ? "bottom" : "columns",
     );
     await capture("baris");
-    assert.equal(
-      await page.evaluate(() => localStorage.getItem("pos-register-layout")),
-      bottom ? "columns" : "bottom",
-    );
+    assert.equal(await page.evaluate(() => localStorage.getItem("pos-shell-theme")), "modern");
     assert.equal(await page.evaluate(() => localStorage.getItem("pos-view")), "Baris");
+    assert.equal(await page.evaluate(() => localStorage.theme), "light");
     await click(".notif-wrap>button");
     await find(".notif-panel [role=alert]").waitFor();
     assert.doesNotMatch(await find(".notif-panel").innerText(), /Tidak ada notifikasi baru/);
@@ -418,6 +460,29 @@ async function check(width, height) {
     await click(".options-add");
     await page.locator(grid).nth(1).click();
     await page.getByText(/Batas 999 item/).waitFor();
+    if (width === 390) {
+      await click(".modern-nav [data-menu=Akun]");
+      await find(".subnav").waitFor();
+      user = { ...data.me, role: "cashier", permissions: {} };
+      await page.reload();
+      await find(".modern-nav").waitFor();
+      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Pengaturan"]);
+      assert.equal(await page.locator("[data-section=Servis]").count(), 0);
+      user = {
+        ...user,
+        permissions: { stok: true, laporan: true, servis: true },
+        repairs_enabled: false,
+      };
+      await page.reload();
+      await find(".modern-nav").waitFor();
+      assert.equal(await page.locator("[data-section=Servis]").count(), 0);
+      assert.equal(await page.locator(".modern-nav [data-menu=Stok]").innerText(), "Katalog");
+      assert.equal(await page.locator(".modern-nav [data-menu=Laporan]").innerText(), "Home");
+      user = { ...data.me, role: "superadmin", merchant_id: null };
+      await page.reload();
+      await find(".modern-nav").waitFor();
+      assert.deepEqual(await navLabels(), ["Platform", "Pengaturan"]);
+    }
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error(width, height, (await page.locator("body").innerText()).slice(-540));
