@@ -17,17 +17,29 @@ export function Brand() {
     </span>
   );
 }
+function MerchantMark({ u }: { u: s.User }) {
+  const name = u.business || "DIKABARI";
+  const [broken, setBroken] = useState(false);
+  if (u.logo && u.merchant_id && !broken)
+    return (
+      <img
+        className="merchant-logo"
+        src={base + "/api/file/logo/" + u.merchant_id}
+        alt=""
+        onError={() => setBroken(true)}
+      />
+    );
+  return (
+    <span className="merchant-initial" aria-hidden="true">
+      {name.trim().charAt(0).toUpperCase() || "D"}
+    </span>
+  );
+}
 function MerchantBrand({ u }: { u: s.User }) {
   const name = u.business || "DIKABARI POS";
   return (
     <span className="merchant-brand">
-      {u.logo && u.merchant_id ? (
-        <img src={base + "/api/file/logo/" + u.merchant_id} alt="" />
-      ) : (
-        <span className="merchant-initial" aria-hidden="true">
-          {name.trim().charAt(0).toUpperCase()}
-        </span>
-      )}
+      <MerchantMark u={u} />
       <span className="merchant-name">
         <b>{name}</b>
         {u.address && <small>{u.address}</small>}
@@ -454,7 +466,7 @@ export function Shell({
             </button>
           </div>
           <div className="shop">
-            <Glyph name="store" />
+            <MerchantMark u={u} />
             <div>
               <b>{u.business || "DIKABARI"}</b>
               <small>{owner ? "Pemilik" : u.role === "cashier" ? "Kasir" : "Superadmin"}</small>

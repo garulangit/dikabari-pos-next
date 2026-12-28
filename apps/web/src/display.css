@@ -645,7 +645,7 @@
 .merchant-brand {
   gap: 10px;
 }
-.merchant-brand > img,
+.merchant-logo,
 .merchant-initial {
   width: 36px;
   height: 36px;
@@ -660,6 +660,10 @@
   color: var(--accent);
   font-weight: 800;
   font-size: 16px;
+}
+.shop .merchant-logo,
+.shop .merchant-initial {
+  border-radius: 8px;
 }
 .merchant-name {
   display: grid;
