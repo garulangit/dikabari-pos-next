@@ -625,3 +625,4 @@
     border-radius: 15px;
   }
 }
+.display-save{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.display-save button{min-height:44px;padding-inline:18px}.display-save button:disabled{opacity:.55}

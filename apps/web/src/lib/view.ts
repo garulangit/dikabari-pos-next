@@ -40,7 +40,7 @@ export function useViewMode() {
 }
 
 export function useShellTheme() {
-  return useChoice<ShellTheme>(SHELL, "classic", "modern");
+  return useChoice<ShellTheme>(SHELL, "modern", "classic");
 }
 
 export function useColorMode() {
