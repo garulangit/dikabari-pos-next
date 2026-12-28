@@ -111,6 +111,8 @@ Validasi menggunakan Chromium lokal. Perangkat fisik dan Safari belum diuji. Wor
 
 ## Fase 2 Tema Klasik dan kerangka Modern
 
+Catatan historis sampai `cd6d4d5`. Perubahan letak Servis dan bar pesanan dicatat di [Fase 3](#fase-3-navigasi-modern).
+
 Pekerjaan berlanjut di `feat/tampilan` setelah `3bce208bfa2e78c99eef18b6e96c99d91ea7201e`. Pemilik membatasi pekerjaan sampai saklar tema dan kerangka Modern. Tidak ada perubahan tambahan terhadap temuan audit di luar cakupan tersebut.
 
 ### Keputusan dan batas
@@ -144,3 +146,39 @@ Di masing-masing tema, kasir masuk dengan sesi yang sama, menambahkan Ayam langs
 | Desktop 1440 × 900 | [Kasir](bukti-tampilan/tema/kasir-klasik-1440x900.png) | [Kasir](bukti-tampilan/tema/kasir-modern-1440x900.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-1440x900.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-1440x900.png) |
 
 Uji tambahan menggunakan 320 × 640, 360 × 800, 667 × 375, 1024 × 1366 dan 1280 × 720. Tambahkan variabel `POS_SCREENSHOT_DIR` untuk menyimpan render dan `POS_RECEIPT_DIR` untuk menyimpan nota uji browser. Jalankan build sebelum tes browser. Pengujian belum mencakup perangkat fisik atau Safari. Tidak ada merge maupun deploy.
+
+## Fase 3 Navigasi Modern
+
+Branch `fase/3-navigasi-modern` berangkat dari `feat/tampilan` pada `cd6d4d5f3fe3025aab3b9b5d34bbb16c039611bb`.
+
+- Menu bawah berisi Home, Transaksi, Kasir, Katalog dan Pengaturan sesuai hak akses. Tombol Kasir tetap di tengah ketika Home atau Katalog disembunyikan. Superadmin mendapat Platform dan Pengaturan.
+- Tab Kasir dan Servis hanya muncul jika modul aktif dan pengguna berhak. Pengaturan usaha tetap memuat konfigurasi servis. Daftar tiket kini dibuka dari Kasir → Servis. Hold tetap di panel pesanan.
+- Pada layar tegak, ketuk jumlah atau total untuk membuka rincian. Bayar membuka dialog pembayaran yang sama seperti panel lengkap, termasuk syarat pesanan valid. Tata letak mengikuti ambang Fase 2, dua kolom untuk layar mendatar mulai lebar 640 px.
+- Uji awal pada 844 × 390 menyisakan 48 px untuk daftar pesanan. Menempatkan tab di atas kolom katalog saja memberi daftar 97 px. Uji 667 × 375 menemukan tombol Bayar terpotong saat mengisi diskon. Panel kini mengurangi jarak saat kolom itu terbuka. Uji ulang 667 × 375 dan 640 × 360 lulus.
+- Perubahan hanya pada tampilan web, pengujian dan dokumentasi. Tidak ada perubahan kontrak API, skema, harga, alur pembayaran, idempotensi, stok, sif, antrean atau service worker. Tidak ada dependensi baru, migrasi, file yang dihapus atau kredensial yang ditambahkan.
+
+### Pengujian Fase 3
+
+| Perintah | Hasil lokal |
+| --- | --- |
+| `npm run typecheck` dan `npm run lint` | Lulus |
+| `npm test` | 14 tes API dan 4 tes web lulus |
+| `npm run build` | Vite dan Wrangler dry-run lulus. Vite memperingatkan ukuran berkas JS 500,78 kB sebelum gzip dan Rollup mengabaikan anotasi komentar Zod. |
+| `POS_TEST_BROWSER=/usr/bin/chromium npm test -w apps/api` | 16 tes lulus termasuk browser dengan Worker lokal, PostgreSQL sementara dan R2 emulasi |
+| `POS_TEST_BROWSER=/usr/bin/chromium node apps/web/test/display.mjs` | Lulus pada lima ukuran di tabel. Uji akses juga mencakup kasir terbatas dan superadmin di 390 × 844. |
+
+Setelah build, gunakan `POS_RECEIPT_DIR` untuk menyimpan nota pada uji API dan `POS_SCREENSHOT_DIR` untuk render tampilan. Browser menguji penambahan Ayam, penyuntingan Saus dengan pensil, Seblak level 2 dan topping bergambar, Hold, pemulihan setelah berganti tema dan membuka ulang tab, lalu pembayaran tunai. [Nota Klasik](bukti-tampilan/modern/nota-klasik.png) berasal dari panel pesanan dan [nota Modern](bukti-tampilan/modern/nota-modern.png) dari tombol Bayar di bar ringkas. Pemeriksaan mencatat dua transaksi Rp32.000 dalam satu sif dan stok tiap produk turun dari 10 ke 8.
+
+### Render lokal Fase 3
+
+Chromium menggunakan respons simulasi dan ilustrasi produk untuk tabel berikut. Tes memeriksa posisi tombol tengah, panel notifikasi, dialog submenu, gulir katalog dan pesanan, perubahan total setelah diskon serta pemulihan isi pesanan setelah berpindah ke Servis.
+
+| Layar | Kasir | Mode gelap | Pesanan | Servis | Pengaturan |
+| --- | --- | --- | --- | --- | --- |
+| HP tegak 390 × 844 | [Kasir](bukti-tampilan/modern/kasir-modern-390x844.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-390x844.png) | [Rincian](bukti-tampilan/modern/pesanan-modern-390x844.png) | [Servis](bukti-tampilan/modern/servis-modern-390x844.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-390x844.png) |
+| HP mendatar 844 × 390 | [Kasir](bukti-tampilan/modern/kasir-modern-844x390.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-844x390.png) | Panel kanan | [Servis](bukti-tampilan/modern/servis-modern-844x390.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-844x390.png) |
+| Tablet tegak 768 × 1024 | [Kasir](bukti-tampilan/modern/kasir-modern-768x1024.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-768x1024.png) | [Rincian](bukti-tampilan/modern/pesanan-modern-768x1024.png) | [Servis](bukti-tampilan/modern/servis-modern-768x1024.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-768x1024.png) |
+| Tablet mendatar 1024 × 768 | [Kasir](bukti-tampilan/modern/kasir-modern-1024x768.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-1024x768.png) | Panel kanan | [Servis](bukti-tampilan/modern/servis-modern-1024x768.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-1024x768.png) |
+| Desktop 1440 × 900 | [Kasir](bukti-tampilan/modern/kasir-modern-1440x900.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-1440x900.png) | Panel kanan | [Servis](bukti-tampilan/modern/servis-modern-1440x900.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-1440x900.png) |
+
+Skrip tampilan juga lulus dengan daftar ukuran diganti sementara di luar repo menjadi 320 × 640, 360 × 800, 640 × 360, 667 × 375, 1024 × 1366 dan 1280 × 720. Perangkat fisik dan Safari belum diuji. Tidak ada merge atau deploy.
