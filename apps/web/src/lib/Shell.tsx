@@ -46,9 +46,9 @@ const groups: { title: string; icon: GlyphName; pages: string[] }[] = [
   { title: "Platform", icon: "store", pages: ["Platform"] },
   { title: "Home", icon: "layout-dashboard", pages: ["Dashboard", "Laporan"] },
   { title: "Transaksi", icon: "receipt-text", pages: ["Riwayat", "Sif"] },
-  { title: "Kasir", icon: "monitor-smartphone", pages: ["Kasir"] },
+  { title: "Kasir", icon: "shopping-cart", pages: ["Kasir", "Servis"] },
   { title: "Katalog", icon: "package", pages: ["Katalog", "Stok"] },
-  { title: "Pengaturan", icon: "settings", pages: ["Akun", "Servis"] },
+  { title: "Pengaturan", icon: "settings", pages: ["Akun"] },
 ];
 
 function ModernNav({
@@ -68,10 +68,11 @@ function ModernNav({
     .filter((group) => group.pages.length);
   const active = allowed.find((group) => group.pages.includes(page));
   const settings = active?.pages.includes("Akun");
+  const register = active?.pages.includes("Kasir");
   return (
     <>
       {active && (active.pages.length > 1 || settings) && (
-        <div className="modern-sections no-print">
+        <div className={register ? "register-tabs no-print" : "modern-sections no-print"}>
           {active.pages.length > 1 && (
             <nav aria-label={"Pilihan " + active.title}>
               {active.pages.map((id) => (
@@ -82,7 +83,10 @@ function ModernNav({
                   aria-current={page === id ? "page" : undefined}
                   onClick={() => navigate(id)}
                 >
-                  {id === "Akun" ? "Akun" : id === "Servis" ? "Tiket servis" : links[id][0]}
+                  {register && (
+                    <Glyph name={id === "Kasir" ? active.icon : links[id][1]} size={17} />
+                  )}
+                  {links[id][0]}
                 </button>
               ))}
             </nav>
@@ -99,7 +103,9 @@ function ModernNav({
             aria-current={active === group ? "page" : undefined}
             onClick={() => navigate(group.pages[0])}
           >
-            <Glyph name={group.icon} size={20} />
+            <span className="nav-symbol">
+              <Glyph name={group.icon} size={group.title === "Kasir" ? 26 : 21} />
+            </span>
             {group.title}
           </button>
         ))}

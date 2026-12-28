@@ -4,7 +4,7 @@ import * as s from "@pos/shared";
 import { base, call, Failure, rp } from "../lib/api";
 import { Field, useLoad, Loading, LoadError } from "../lib/ui";
 import { openDraftStore } from "../lib/drafts";
-import { useRegisterLayout, useViewMode } from "../lib/view";
+import { useRegisterLayout, useShellTheme, useViewMode } from "../lib/view";
 import { Receipt, QR, OpenShift } from "./Sales";
 type Cart = {
   items: s.Line[];
@@ -373,8 +373,10 @@ function Register({
     [verified, confirmQR] = useState(false),
     [stage, setStage] = useState("");
   const [mode] = useViewMode();
+  const [theme] = useShellTheme();
   const { layout } = useRegisterLayout();
   const docked = layout === "bottom" && !cartOpen;
+  const compact = docked && theme === "modern";
   const [adjusting, adjust] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -492,6 +494,10 @@ function Register({
   }
   const total =
     lines.reduce((n, x) => n + (x.value?.price || 0) * x.l.quantity, 0) - active.discount;
+  const staleItems = lines.some((x) => x.stale);
+  const checkoutDisabled = !lines.length || total < 1 || busy || staleItems;
+  const openPayment = () => paymentDialog.current?.showModal();
+  const summary = "Lihat pesanan, " + count + " item, " + rp(total);
   async function process(payment: s.Payment, lookup = false) {
     if (busy) return;
     if (!navigator.onLine) {
@@ -707,10 +713,40 @@ function Register({
         />
       )}
       <aside className="basket card" id="pesanan">
-        {docked && (
+        {compact && (
+          <div className="order-bar">
+            <button
+              type="button"
+              className="jump"
+              aria-label={summary}
+              aria-expanded="false"
+              onClick={() => {
+                setTab("pesanan");
+                openCart(true);
+              }}
+            >
+              <Glyph name="shopping-bag" />
+                <span>
+                  Pesanan · {count} item
+                <strong>{rp(total)}</strong>
+              </span>
+              <Glyph name="chevron-right" size={18} />
+            </button>
+            <button
+              type="button"
+              className="primary"
+              aria-haspopup="dialog"
+              disabled={checkoutDisabled}
+              onClick={openPayment}
+            >
+              Bayar <Glyph name="arrow-right" size={18} />
+            </button>
+          </div>
+        )}
+        {docked && !compact && (
           <button
             className="primary jump"
-            aria-label={"Lihat pesanan, " + count + " item, " + rp(total)}
+            aria-label={summary}
             aria-expanded="false"
             onClick={() => openCart(true)}
           >
@@ -822,9 +858,10 @@ function Register({
                 Perbarui katalog
               </button>
             </div>
-            <div className="order-lines" ref={list} aria-label="Item pesanan">
+            {compact && staleItems && <p role="alert">Harga/opsi berubah. Periksa pesanan.</p>}
+            <div className="order-lines" hidden={compact} ref={list} aria-label="Item pesanan">
               {!lines.length && <p className="muted">Pilih produk untuk memulai pesanan.</p>}
-              {lines.map(({ product, value, stale, l }, i) => {
+              {(compact ? [] : lines).map(({ product, value, stale, l }, i) => {
                 const update = (quantity: number) =>
                   change({
                     items: active.items
@@ -969,8 +1006,8 @@ function Register({
               <button
                 aria-label="Buka pembayaran"
                 className="primary checkout"
-                disabled={!lines.length || total < 1 || busy || lines.some((x) => x.stale)}
-                onClick={() => paymentDialog.current?.showModal()}
+                disabled={checkoutDisabled}
+                onClick={openPayment}
               >
                 Bayar <span>{rp(total)}</span>
               </button>

@@ -530,7 +530,8 @@
     max-height: 52px;
   }
 }
-.terminal[data-docked="true"] .jump {
+.terminal[data-docked="true"] .basket > .jump,
+.order-bar {
   order: 2;
 }
 @media (max-width: 700px), (max-height: 500px) {
@@ -818,5 +819,94 @@
     border: none;
     color: var(--accent);
     padding: 0;
+  }
+}
+
+/* Modern potret menggunakan satu bar ringkas. Rincian tetap di panel Pesanan. */
+.order-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.order-bar .jump {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  color: var(--accent);
+  padding: 0 8px;
+  gap: 10px;
+}
+.order-bar .jump span {
+  min-width: 0;
+  margin-right: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--muted);
+}
+.order-bar .jump strong {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 4.4vw, 20px);
+  color: var(--ink);
+}
+.order-bar .primary {
+  width: min(38%, 220px);
+  flex: none;
+  min-height: 52px;
+  font-size: 16px;
+  padding-inline: 6px;
+  gap: 10px;
+}
+@media screen {
+  [data-layout="modern"] [data-page="Kasir"] .content {
+    padding-bottom: 8px;
+  }
+}
+
+/* Di HP mendatar, tab berada di atas katalog saja agar panel kanan tetap setinggi layar. */
+@media screen and (max-height: 550px) {
+  [data-layout="modern"] .workspace:has(.terminal[data-layout-mode="columns"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(294px, 35%, 400px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0;
+    & > .topbar {
+      grid-column: 1/-1;
+    }
+    & > .content,
+    & .terminal {
+      display: contents;
+    }
+    & .register-tabs {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    & .catalog-col {
+      grid-column: 1;
+      grid-row: 3;
+      margin: 4px 0 4px 8px;
+      min-width: 0;
+    }
+    & .basket {
+      grid-column: 2;
+      grid-row: 2/4;
+      margin: 6px 8px;
+      padding: 6px;
+    }
+    & .basket:has(.discount-toggle[aria-expanded="true"]) {
+      margin-block: 2px;
+      padding-block: 4px;
+      gap: 2px;
+    }
+    & .order-lines {
+      min-height: 0;
+    }
+    & .shelf:not(.list) article > button:first-child {
+      gap: 3px;
+      padding-bottom: 4px;
+      line-height: 17px;
+    }
   }
 }

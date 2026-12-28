@@ -452,10 +452,11 @@
   }
 }
 
-/* Kerangka Modern. Sisakan ruang navigasi di luar area gulir Kasir. */
+/* Tinggi navigasi Modern mencakup tombol Kasir yang terangkat dan area aman layar. */
 @media screen {
   [data-layout="modern"] {
-    --nav-height: calc(62px + env(safe-area-inset-bottom, 0px));
+    --nav-lift: 14px;
+    --nav-height: calc(64px + var(--nav-lift) + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom: var(--nav-height);
   }
   [data-layout="modern"] .workspace[data-page="Kasir"] {
@@ -473,32 +474,114 @@
     z-index: 18;
     height: var(--nav-height);
     display: flex;
-    flex-wrap: nowrap;
+    gap: 0;
     justify-content: center;
     align-items: stretch;
-    padding: 4px max(2px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
-      max(2px, env(safe-area-inset-left));
+    padding: var(--nav-lift) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  .modern-nav::before {
+    content: "";
+    position: absolute;
+    inset: var(--nav-lift) 0 0;
+    z-index: -1;
     background: var(--panel);
     border-top: var(--stroke);
+    box-shadow: 0 -3px 14px rgb(0 45 32 / 5%);
+  }
+  .modern-nav:has([data-menu="Kasir"]) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 160px));
+  }
+  /* Bila Home atau Katalog tidak diizinkan, menu di sisi itu memakai dua ruang. */
+  .modern-nav button:first-child:has(+ [data-menu="Kasir"]),
+  .modern-nav [data-menu="Kasir"] + :last-child {
+    grid-column: span 2;
   }
   .modern-nav button {
     flex: 1;
-    max-width: 180px;
+    max-width: 160px;
     flex-direction: column;
     gap: 2px;
     padding: 0;
-    font-size: clamp(10px, 2.8vw, 13px);
+    font-size: clamp(10px, 2.9vw, 13px);
     line-height: 1.3;
     border: none;
     color: var(--muted);
+    background: transparent;
+  }
+  .modern-nav:has([data-menu="Kasir"]) button {
+    max-width: none;
+  }
+  .modern-nav .nav-symbol {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 30px;
+    border-radius: 20px;
   }
   .modern-nav button[aria-current],
+  .modern-nav button:hover {
+    color: var(--accent);
+  }
+  .modern-nav button[aria-current] {
+    font-weight: 800;
+  }
+  .modern-nav :is(button[aria-current], button:hover):not([data-menu="Kasir"]) .nav-symbol,
   .modern-sections button[aria-current] {
     color: var(--accent);
     background: var(--mint);
   }
-  .modern-nav button:focus-visible {
+  .modern-nav [data-menu="Kasir"] {
+    margin-top: calc(-1 * var(--nav-lift));
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .modern-nav [data-menu="Kasir"] .nav-symbol {
+    width: 52px;
+    height: 50px;
+    border-radius: 18px;
+    background: var(--solid);
+    color: var(--on-solid);
+    box-shadow:
+      0 0 0 4px var(--panel),
+      0 4px 12px rgb(0 72 54 / 22%);
+  }
+  .modern-nav [data-menu="Kasir"][aria-current] .nav-symbol {
+    background: var(--accent);
+    color: var(--panel);
+    box-shadow:
+      0 0 0 4px var(--highlight),
+      0 5px 14px rgb(0 72 54 / 22%);
+  }
+  .modern-nav button:focus-visible,
+  .register-tabs button:focus-visible {
     outline-offset: -3px;
+  }
+  .register-tabs {
+    flex: none;
+    border-bottom: var(--stroke);
+    background: var(--panel);
+  }
+  .register-tabs nav {
+    gap: 0;
+    justify-content: center;
+  }
+  .register-tabs button {
+    flex: 1;
+    max-width: 180px;
+    min-height: 48px;
+    border: 0;
+    border-radius: 0;
+    gap: 7px;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .register-tabs button[aria-current] {
+    box-shadow: inset 0 -3px var(--accent);
+    color: var(--accent);
+    font-weight: 800;
   }
   .modern-sections {
     display: flex;
@@ -519,17 +602,26 @@
     background: transparent;
   }
 }
-@media screen and (max-height: 550px) {
+@media screen and (max-height: 550px) and (min-width: 560px) {
   [data-layout="modern"] {
-    --nav-height: calc(50px + env(safe-area-inset-bottom, 0px));
-  }
-  .modern-nav {
-    padding-top: 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    --nav-lift: 8px;
+    --nav-height: calc(48px + var(--nav-lift) + env(safe-area-inset-bottom, 0px));
   }
   .modern-nav button {
     flex-direction: row;
     gap: 6px;
     font-size: 12px;
+  }
+  .modern-nav .nav-symbol {
+    width: 32px;
+  }
+  .modern-nav [data-menu="Kasir"] {
+    justify-content: center;
+    gap: 8px;
+  }
+  .modern-nav [data-menu="Kasir"] .nav-symbol {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
   }
 }
