@@ -182,3 +182,7 @@ Chromium menggunakan respons simulasi dan ilustrasi produk untuk tabel berikut. 
 | Desktop 1440 × 900 | [Kasir](bukti-tampilan/modern/kasir-modern-1440x900.png) | [Gelap](bukti-tampilan/modern/kasir-modern-gelap-1440x900.png) | Panel kanan | [Servis](bukti-tampilan/modern/servis-modern-1440x900.png) | [Tampilan](bukti-tampilan/modern/tampilan-modern-1440x900.png) |
 
 Skrip tampilan juga lulus dengan daftar ukuran diganti sementara di luar repo menjadi 320 × 640, 360 × 800, 640 × 360, 667 × 375, 1024 × 1366 dan 1280 × 720. Perangkat fisik dan Safari belum diuji. Tidak ada merge atau deploy.
+
+### Tindak lanjut CI Fase 3
+
+[CI pertama](https://github.com/garulangit/dikabari-pos-next/actions/runs/52210967941) gagal saat tes simulasi respons hilang menunggu tombol Periksa status pembayaran setelah reload. Tes laporan berikutnya membaca laba Rp18.000, belum termasuk Rp8.500 dari penjualan uji. Di tes lama, pencarian teks “belum pasti” juga cocok dengan judul yang muncul sebelum penyimpanan draf dan pengiriman pembayaran selesai. Temuan ini memungkinkan reload terlalu dini. Tes sekarang menunggu pesan khusus setelah respons terputus dan memeriksa bahwa API lokal sudah mengembalikan HTTP 200 sebelum respons dibuang. Pemeriksaan nota Rp12.000 dan laba Rp26.500 tetap berlaku. Perubahan terbatas pada tes dan catatan ini.

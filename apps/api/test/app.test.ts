@@ -289,7 +289,7 @@ if (process.env.POS_TEST_BROWSER)
       });
       page.setDefaultTimeout(10000);
       page.on("pageerror", (e) => console.error(e.message));
-      let drop = true;
+      let droppedStatus: number | undefined;
       const loginCookie = await sign("satu");
       await page.route("**/*", async (route) => {
         const req = route.request(),
@@ -308,8 +308,8 @@ if (process.env.POS_TEST_BROWSER)
             },
             env,
           );
-          if (path === "/api/pay" && drop) {
-            drop = false;
+          if (path === "/api/pay" && droppedStatus === undefined) {
+            droppedStatus = response.status;
             return route.abort();
           }
           return route.fulfill({
@@ -354,7 +354,9 @@ if (process.env.POS_TEST_BROWSER)
       await page.locator(".checkout").click();
       await click("Pas");
       await click("Bayar Rp12.000");
-      await page.getByText(/belum pasti/).waitFor();
+      // Judul "belum pasti" sudah muncul saat penulisan draf, sebelum API menerima pembayaran.
+      await page.getByText(/Periksa status sebelum menerima uang lagi/).waitFor();
+      expect(droppedStatus).toBe(200);
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
       await click("Periksa status pembayaran");
