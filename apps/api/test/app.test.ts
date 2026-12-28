@@ -48,7 +48,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
-  for (const migration of ["009_choose_on_click", "010_notification_dismissals"]) {
+  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login"]) {
     await db.unsafe(readFileSync(`../../packages/db/migrations/${migration}.sql`, "utf8"));
   }
 }, 30000);

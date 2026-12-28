@@ -37,6 +37,7 @@ try {
       "../../packages/db/migrations/008_option_groups.sql",
       "../../packages/db/migrations/009_choose_on_click.sql",
       "../../packages/db/migrations/010_notification_dismissals.sql",
+      "../../packages/db/migrations/011_google_login.sql",
     ])
       await sql.unsafe(readFileSync(name, "utf8"));
     const demo = "Demo9" + randomUUID();

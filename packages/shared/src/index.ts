@@ -40,6 +40,11 @@ export const register = endpoint(
     .strict(),
   ok,
 );
+export const googleRegister = endpoint(
+  "auth/google/register",
+  z.object({ business: text(), phone: z.string().regex(/^\d{9,15}$/) }).strict(),
+  ok.extend({ email: z.string().email(), business: text() }),
+);
 export const login = endpoint(
   "login",
   z.object({ username: text(255).toLowerCase(), password: secret }).strict(),
@@ -84,6 +89,8 @@ const profile = z.object({
   logo: z.string().nullable(),
   id,
   name: z.string(),
+  username: z.string().nullable(),
+  google_email: z.string().email().nullable(),
   role: Role,
   merchant_id: id.nullable(),
   session_version: id,
@@ -105,6 +112,11 @@ export const heartbeat = endpoint("heartbeat", empty, ok);
 export const change = endpoint(
   "password",
   z.object({ current: secret, password }).strict(),
+  ok,
+);
+export const googleUnlink = endpoint(
+  "auth/google/unlink",
+  z.object({ current: secret }).strict(),
   ok,
 );
 export const staff = endpoint(
