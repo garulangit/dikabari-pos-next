@@ -68,6 +68,8 @@ CI fase 6 sukses 51723957284. Jalankan npm ci --no-fund, npm audit, npm run type
 
 ## Fase 2 Pengaturan Tampilan
 
+Catatan historis sampai commit `3bce208`. Lihat [keputusan terbaru tentang tema](#fase-2-tema-klasik-dan-kerangka-modern) untuk versi sesudahnya.
+
 Branch `feat/tampilan` berasal dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Cakupan mengikuti temuan audit Fase 1 yang bisa diperbaiki di tampilan dan perangkat uji. Daftar persetujuan per temuan tidak tersedia terpisah.
 
 ### Keputusan tampilan
@@ -106,3 +108,39 @@ Untuk membuat ulang screenshot, jalankan build lalu tambahkan `POS_SCREENSHOT_DI
 Bukti tambahan mencakup [pesanan terbuka](bukti-tampilan/pesanan-390x844.png), [mode Baris](bukti-tampilan/baris-390x844.png) dan [submenu gelap](bukti-tampilan/submenu-gelap-844x390.png). Ukuran tambahan yang diperiksa dengan skenario sama adalah 320 × 640, 360 × 800, 667 × 375, 1024 × 1366 dan 1280 × 720. Pemeriksaan ulang di 320 px memastikan total pesanan tidak terpisah ke dua baris.
 
 Validasi menggunakan Chromium lokal. Perangkat fisik dan Safari belum diuji. Workflow CI hanya otomatis berjalan saat push ke `fase/**`, `rebuild/**` atau pada pull request. Tidak ada merge, deploy, akses ke produksi, DNS atau akun layanan.
+
+## Fase 2 Tema Klasik dan kerangka Modern
+
+Pekerjaan berlanjut di `feat/tampilan` setelah `3bce208bfa2e78c99eef18b6e96c99d91ea7201e`. Pemilik membatasi pekerjaan sampai saklar tema dan kerangka Modern. Tidak ada perubahan tambahan terhadap temuan audit di luar cakupan tersebut.
+
+### Keputusan dan batas
+
+- Pengaturan → Tampilan menyatukan Klasik/Modern, Kotak/Baris dan Terang/Gelap. Klasik merupakan pilihan awal. Sebelum warna dipilih, aplikasi mengikuti warna sistem. Tombol warna di header dan pengaturan langsung saling memperbarui.
+- Penyimpanan memakai `localStorage` di profil browser dan origin yang sama. Tema memakai `pos-shell-theme`. Katalog dan warna tetap membaca `pos-view` dan `theme`. Pilihan susunan sebelumnya di `pos-register-layout` tidak dihapus dan tidak dipakai lagi. Posisi pesanan mengikuti ruang layar. Kedua tema menampilkan dua kolom pada orientasi mendatar dengan lebar minimal 640 px dan susunan bertumpuk pada layar lainnya.
+- Klasik mempertahankan sidebar. Modern menempatkan Home, Transaksi, Kasir, Katalog dan Pengaturan di bawah. Setiap kelompok menggunakan izin yang sama dengan sidebar. Grup kosong hilang dan grup berisi satu menu langsung membuka menu tersebut. Superadmin hanya melihat Platform dan Pengaturan.
+- Pengguna dengan akses servis dapat membuka Pengaturan → Tiket servis. Hold tetap di panel pesanan. Fase 3 mencakup polesan final navigasi, tombol tengah khusus, tab Kasir/Servis dan bar pesanan Modern. Fitur tersebut belum dikerjakan.
+- Tidak ada perubahan pada API aplikasi, kontrak bersama, skema, perhitungan harga, pembayaran, mutasi stok, sif, antrean, atau service worker. Tidak ada dependensi atau migrasi baru. Perubahan di `apps/api/test` terbatas pada data uji dan uji browser.
+
+### Uji lokal
+
+| Perintah | Hasil |
+| --- | --- |
+| `npm run typecheck` dan `npm run lint` | Lulus |
+| `npm test` | 14 tes API dan 4 tes web lulus |
+| `npm run build` | Vite dan Wrangler dry-run lulus |
+| `POS_TEST_BROWSER=/usr/bin/chromium npm test -w apps/api` | 16 tes lulus, termasuk alur dua tema memakai Worker lokal, Hyperdrive dan R2 emulasi serta PostgreSQL sementara |
+| `POS_TEST_BROWSER=/usr/bin/chromium node apps/web/test/display.mjs` | Lulus pada lima ukuran di bawah. Render Chromium menggunakan respons dan ilustrasi produk simulasi |
+
+Di masing-masing tema, kasir masuk dengan sesi yang sama, menambahkan Ayam langsung, memilih Saus lewat pensil, dan membuka Seblak dengan pilihan bergambar. Ayam Besar dengan Saus Rp13.000 dan Seblak level 2 dengan topping Ayam Rp19.000. Setelah Hold, ada satu pesanan baru Rp12.000. Pergantian tema dan penutupan serta pembukaan kembali tab mempertahankan pesanan baru dan Hold. Kasir menghapus item uji, melanjutkan Hold, lalu membayar tunai sampai muncul nota. Verifikasi API mendapati sif yang sama, dua transaksi Rp32.000 dan stok kedua produk masing-masing berkurang dari 10 ke 8. [Nota Klasik](bukti-tampilan/tema/nota-klasik.png) dan [nota Modern](bukti-tampilan/tema/nota-modern.png) berasal dari transaksi lokal tersebut.
+
+### Bukti layar
+
+| Ukuran | Kasir Klasik | Kasir Modern | Tampilan Klasik | Tampilan Modern |
+| --- | --- | --- | --- | --- |
+| HP tegak 390 × 844 | [Kasir](bukti-tampilan/tema/kasir-klasik-390x844.png) | [Kasir](bukti-tampilan/tema/kasir-modern-390x844.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-390x844.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-390x844.png) |
+| HP mendatar 844 × 390 | [Kasir](bukti-tampilan/tema/kasir-klasik-844x390.png) | [Kasir](bukti-tampilan/tema/kasir-modern-844x390.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-844x390.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-844x390.png) |
+| Tablet tegak 768 × 1024 | [Kasir](bukti-tampilan/tema/kasir-klasik-768x1024.png) | [Kasir](bukti-tampilan/tema/kasir-modern-768x1024.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-768x1024.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-768x1024.png) |
+| Tablet mendatar 1024 × 768 | [Kasir](bukti-tampilan/tema/kasir-klasik-1024x768.png) | [Kasir](bukti-tampilan/tema/kasir-modern-1024x768.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-1024x768.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-1024x768.png) |
+| Desktop 1440 × 900 | [Kasir](bukti-tampilan/tema/kasir-klasik-1440x900.png) | [Kasir](bukti-tampilan/tema/kasir-modern-1440x900.png) | [Tampilan](bukti-tampilan/tema/tampilan-klasik-1440x900.png) | [Tampilan](bukti-tampilan/tema/tampilan-modern-1440x900.png) |
+
+Uji tambahan menggunakan 320 × 640, 360 × 800, 667 × 375, 1024 × 1366 dan 1280 × 720. Tambahkan variabel `POS_SCREENSHOT_DIR` untuk menyimpan render dan `POS_RECEIPT_DIR` untuk menyimpan nota uji browser. Jalankan build sebelum tes browser. Pengujian belum mencakup perangkat fisik atau Safari. Tidak ada merge maupun deploy.

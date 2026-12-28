@@ -32,4 +32,5 @@ masih terbuka. Tidak ada perubahan status staging atau produksi.
 
 ## Pengaturan Tampilan · Fase 2
 
-- 🧪 `feat/tampilan` dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Dua susunan kasir dan mode katalog tersimpan di perangkat. Perbaikan audit, tes, dan [bukti layar lokal](AUDIT-LOG.md#fase-2-pengaturan-tampilan) siap untuk ditinjau pemilik.
+- 🧪 `feat/tampilan` dari `feat/varian-submenu` pada `d5dff69c78f9fb06333d55e5f3c39855bc017e65`. Tema Klasik/Modern, mode katalog dan warna tersimpan per perangkat. Kerangka Modern sudah dapat dipakai. [Bukti lokal dan hasil uji](AUDIT-LOG.md#fase-2-tema-klasik-dan-kerangka-modern) siap untuk ditinjau pemilik.
+- ⬜ Fase 3 belum dimulai. Tampilan final navigasi Modern, tab Kasir/Servis dan bar pesanan khusus menunggu arahan pemilik.
