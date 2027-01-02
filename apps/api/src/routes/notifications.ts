@@ -2,7 +2,7 @@ import * as s from "@pos/shared";
 import { route, audit, type API } from "../lib/router";
 import type { Tx } from "../lib/db";
 type Item = { id: string; kind: string; title: string; body: string; created_at: Date; read: boolean };
-type Who = { id: number; role: string; merchant_id: number | null; until?: string | null };
+type Who = s.User;
 // Notifikasi sistem dibuat saat dibaca dari keadaan terkini. Sidik isi
 // (judul+isi) dipakai agar yang sudah ditutup tetap tertutup, tapi muncul
 // lagi bila isinya berubah.
@@ -15,8 +15,15 @@ async function systemItems(sql: Tx, u: Who): Promise<Item[]> {
     if (p.n) items.push({ id: "sys-pending", kind: "approval", title: `${p.n} pendaftaran menunggu persetujuan`, body: "Buka menu Platform untuk menyetujui atau menolak usaha baru.", created_at: now, read: false });
   } else if (u.merchant_id) {
     const m = u.merchant_id;
-    const [dep] = await sql`select count(*)::int n, coalesce(sum(total-deposit),0)::bigint sisa from sales where merchant_id=${m} and deposit>0 and deposit<total and status='completed'`;
-    if (dep.n) items.push({ id: "sys-deposit", kind: "payment", title: `${dep.n} pembayaran belum dilunasi`, body: `Sisa pelunasan Rp${Number(dep.sisa).toLocaleString("id-ID")}. Periksa Riwayat untuk menagih/menyelesaikan.`, created_at: now, read: false });
+    if (u.enabled && u.repairs_enabled && u.permissions.servis) {
+      const [dep] = await sql`select count(*) n, sum(t.total-t.deposit) sisa
+        from repair_tickets t where t.merchant_id=${m} and t.sale_id is null
+        and t.decision='approved' and t.status not in ('completed','cancelled','unrepairable')
+        and t.deposit>0 and t.total>t.deposit
+        and exists(select 1 from repair_deposits d where d.merchant_id=t.merchant_id
+          and d.ticket_id=t.id and d.amount=t.deposit and d.refunded_at is null and d.sale_id is null)`;
+      if (dep.n) items.push({ id: "sys-deposit", kind: "repair", title: `${dep.n} pembayaran belum dilunasi`, body: `Sisa pelunasan Rp${dep.sisa.toLocaleString("id-ID")}. Periksa tiket Servis sebelum menagih.`, created_at: now, read: false });
+    }
     const [low] = await sql`select count(*)::int n from products where merchant_id=${m} and track_stock and active and archived_at is null and stock<=low_stock_threshold`;
     if (low.n) items.push({ id: "sys-low", kind: "stock", title: `${low.n} produk stok menipis`, body: "Stok sudah di batas menipis. Periksa menu Produk.", created_at: now, read: false });
     if (u.until) {

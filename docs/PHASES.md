@@ -89,3 +89,12 @@ lulus pada branch sebelumnya. Instruksi V2 pemilik mengizinkan push per tahap.
 - Input nominal menampilkan titik ribuan, nilai form tetap digit rupiah.
   Uji lokal mencakup paste, data awal, respons hilang, isolasi toko, izin
   dan replay. Tidak mengubah DB bersama atau menerbitkan aplikasi.
+
+## Autopilot V2 · Tahap 03
+
+Kandidat v1.1.1, belum deploy. P1-03 memeriksa sisa DP sebelum/sesudah
+pelunasan. P1-04 menguji dua persetujuan langsung bersamaan, revisi dan
+pelepasan stok. P1-05 menguji edit catatan, penolakan pelanggan, larangan
+melewati persetujuan dan tautan versi aktif. Kedaluwarsa tautan 72 jam
+serta penggantian melalui revisi baru tetap berlaku. Penawaran awal langsung
+tetap mewakili persetujuan di tempat. Revisi alur tautan wajib memakai tautan.

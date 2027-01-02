@@ -573,13 +573,13 @@ const stageOf = (status: s.Ticket["status"]) =>
         ? "completed"
         : "repairing";
 function StageSlider({ t }: { t: s.Ticket }) {
-  const cur = stageOf(t.status);
-  const [sel, setSel] = useState<string>(cur);
-  const allowed = new Set<string>([cur, ...s.next(t)]);
-  const idx = Math.max(0, stageSteps.indexOf(sel as (typeof stageSteps)[number]));
+  const [sel, setSel] = useState<string>(t.status);
+  const allowed = new Set<string>([t.status, ...s.next(t)]);
+  const idx = stageSteps.indexOf(stageOf(sel as s.Ticket["status"]));
   const pick = (v: string) => allowed.has(v) && setSel(v);
   return (
     <div className="stage-slider">
+      {t.decision !== "approved" && <p className="notice">Simpan catatan tanpa memajukan pekerjaan. Biaya perlu disetujui dahulu.</p>}
       <input type="hidden" name="status" value={sel} />
       <div className="stage-segments" role="radiogroup" aria-label="Tahap pekerjaan">
         {stageSteps.map((v, i) => (
@@ -895,7 +895,7 @@ function Quote({ t, refresh }: Detail) {
           id: t.id,
           revision: t.revision,
           diagnosis: f.diagnosis,
-          approval: !!f.approval,
+          approval: !!t.approval_expires_at || !!f.approval,
           lines,
         });
         refresh();
@@ -1016,6 +1016,8 @@ function Quote({ t, refresh }: Detail) {
         label="Minta persetujuan pelanggan via tautan (opsional)"
         type="checkbox"
         name="approval"
+        disabled={!!t.approval_expires_at}
+        defaultChecked={!!t.approval_expires_at}
       />
       <b>
         Total{" "}
@@ -1133,6 +1135,7 @@ function Payments({ t, u, refresh }: Detail) {
                 qris_confirmed: !!f.confirmed,
               }),
             );
+            window.dispatchEvent(new Event("pos-notifications"));
           }}
         >
           {remaining > 0 && choice}

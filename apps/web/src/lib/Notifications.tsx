@@ -40,9 +40,11 @@ export function Notifications() {
   }, []);
   useEffect(() => {
     void load();
+    window.addEventListener("pos-notifications", load);
     const timer = setInterval(load, 60000);
     return () => {
       request.current++;
+      window.removeEventListener("pos-notifications", load);
       clearInterval(timer);
     };
   }, [load]);

@@ -590,8 +590,8 @@ export const stages = {
   received: "Diterima",
   queued: "Diterima",
   inspecting: "Dikerjakan",
-  approval: "Dikerjakan",
-  rejected: "Dikerjakan",
+  approval: "Menunggu persetujuan",
+  rejected: "Biaya ditolak",
   waiting_parts: "Dikerjakan",
   repairing: "Dikerjakan",
   testing: "Dikerjakan",
@@ -624,7 +624,7 @@ export function next(t: {
     ready: ["repairing"],
   };
   return [
-    ...(map[t.status] || []),
+    ...(t.decision === "approved" ? map[t.status] || [] : []),
     ...(t.deposit ? [] : ["cancelled", "unrepairable"]),
   ];
 }

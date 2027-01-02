@@ -241,7 +241,9 @@ export function repairs(app: API) {
       "product_id" in l ? [l.product_id] : [],
     );
     check(!t.sale_id && new Set(catalogIds).size === catalogIds.length);
-    const catalog = await products(sql, m);
+    check(d.approval || (!t.approval_expires_at && t.decision !== "pending" && t.decision !== "rejected"),
+      "Revisi perlu persetujuan pelanggan melalui tautan.");
+    const catalog = await products(sql, m, false, t.id);
     let total = 0;
     const lines = d.lines.map((l) => {
       if (!("product_id" in l)) {
@@ -272,6 +274,8 @@ export function repairs(app: API) {
           p.price === l.price,
         "Harga tidak diizinkan.",
       );
+      if (!d.approval && p.track_stock)
+        check(p.stock - p.held >= l.quantity, "Stok sudah dipesan atau tidak cukup.");
       total += l.quantity * l.price;
       return {
         ...l,
@@ -553,13 +557,13 @@ function publicRoutes(app: API) {
     const yes = d.decision === "approved",
       status = yes ? "repairing" : "rejected";
     if (yes) {
-      const catalog = await products(sql, m);
+      const catalog = await products(sql, m, false, t.id);
       for (const l of t.lines) {
         if (!l.product_id) continue;
         const p = catalog.find((x) => x.id === l.product_id);
         check(
           p &&
-            p.catalog_key === l.catalog_key &&
+            p.usage !== "sale" && p.catalog_key === l.catalog_key &&
             (!p.track_stock || p.stock - p.held >= l.quantity),
           "Stok atau harga berubah. Hubungi toko.",
         );

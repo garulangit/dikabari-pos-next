@@ -631,7 +631,10 @@ it("takes a private repair through revised quote, approval, reservation, split p
     deposit_id: (await ticket()).deposit_id,
     quote_version: 2,
   };
+  const reminder = async () => (await post("notifications",{},owner)).result.items.find((n:{id:string})=>n.id==="sys-deposit");
+  expect.soft((await reminder())?.body).toContain("Rp5.000");
   const sale = (await post("repairs/settle", pay, owner)).result;
+  expect.soft(await reminder()).toBeUndefined();
   expect(sale.paid).toBe(5000);
   expect((await post("repairs/settle", pay, owner)).result.id).toBe(sale.id);
   await step("completed");
@@ -1029,4 +1032,44 @@ it("P1-06 carries missing requests across shifts and fences delayed payment afte
   expect(await alerts(owner)).toEqual([]);
   await post("pay",payment,staff,409);
   expect((await post("pay/status",{key},staff)).result).toBeNull();
+});
+
+const noNotes = { technician_id:null, expected_date:null, internal_note:null, public_note:null };
+async function newJob(){
+  const board=async()=>(await post("repairs",{},owner)).result;
+  const {id}=(await post("repairs/intake",{
+    ...noNotes,intake_key:crypto.randomUUID(),customer_id:(await board()).customers[0].id,device:"Uji",complaint:"Layar",serial:null,extra:{},warranty_days:0,brand:null,model:null,accessories:null,condition:null,priority:false
+  },owner)).result;
+  return async()=> (await board()).tickets.find((t:{id:number})=>t.id===id);
+}
+it("P1-04 serializes two direct reservations and excludes the current revision", async()=>{
+  const {id:product_id}=(await post("products/save",{...item,name:"Layar",sku:"layar",stock:1,variants:[],modifiers:[]},owner)).result;
+  const jobs=[await newJob(),await newJob()];
+  const quote=async(i:number)=>{
+    const {id,revision}=await jobs[i]();
+    return {id,revision,lines:[{product_id,quantity:1,price:10000}],diagnosis:"Ganti",approval:false};
+  };
+  const statuses=await Promise.all(jobs.map(async(_,i)=>(await app.request("/api/repairs/quote",{
+    method:"POST",headers:{origin:env.WEB_ORIGIN,cookie:owner,"content-type":"application/json"},body:JSON.stringify(await quote(i))
+  },env)).status));
+  expect([...statuses].sort()).toEqual([200,422]);
+  const i=statuses.indexOf(200);
+  await post("repairs/quote",await quote(i),owner);
+  const {id,revision}=await jobs[i]();
+  await post("repairs/progress",{id,revision,...noNotes,status:"cancelled"},owner);
+  await post("repairs/quote",await quote(1-i),owner);
+});
+it("P1-05 keeps approval valid through notes and rejects bypass via progress or replacement",async()=>{
+  const job=await newJob();
+  const {id,revision}=await job();
+  const q={id,revision,lines:[{name:"Pasang",price:12000}],diagnosis:"Ganti",approval:true};
+  await post("repairs/quote",q,owner);
+  const link={slug:"satu",token:(await job()).approval_token};
+  const step=async(status:string,code=200)=>post("repairs/progress",{id,revision:(await job()).revision,...noNotes,public_note:"Cek",status},cashier,code);
+  await step("approval");
+  await step("repairing",422);
+  await post("repairs/quote",{...q,revision:(await job()).revision,approval:false},owner,422);
+  await post("public/offer",link);
+  await post("public/decide",{...link,confirmed:true,decision:"rejected"});
+  await step("repairing",422);
 });
