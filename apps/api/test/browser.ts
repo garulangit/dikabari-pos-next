@@ -5,6 +5,31 @@ import { chromium, type Page } from "playwright-core";
 import type { Miniflare } from "miniflare";
 import { expect } from "vitest";
 
+export async function expectPaidReceipt(page: Page, amount: string) {
+  const paper = page.locator(".paper");
+  const header = paper.locator(".receipt-head");
+  const status = header.locator("> div:last-child");
+  const total = paper.locator(".receipt-total");
+  await status.waitFor();
+  await total.waitFor();
+  expect((await status.innerText()).trim(), "Status struk").toBe("LUNAS");
+  // A reversal can end with a free-text reason that also says "LUNAS".
+  expect(await header.innerText(), "Status struk").not.toMatch(
+    /^(DIBATALKAN|DIKEMBALIKAN)$/m,
+  );
+  const row = (await total.innerText())
+    .trim()
+    .replace(/^TOTAL\s*Rp\s*/, "TOTAL Rp");
+  expect(row, "Total struk").toBe("TOTAL " + amount);
+}
+
+async function saveAppearance(page: Page) {
+  await page
+    .getByRole("button", { name: "Simpan tampilan", exact: true })
+    .click();
+  await page.getByText("Tampilan tersimpan.", { exact: true }).waitFor();
+}
+
 // Real HTTP including secure cookie handling, service worker and offline navigation.
 export async function serve() {
   let api: Miniflare;
@@ -87,6 +112,7 @@ export async function serve() {
         await click("Tampilan");
         await click("Modern");
         await click("Baris");
+        await saveAppearance(page);
         await page.locator('[data-menu="Kasir"]').click();
         await page.locator('[data-section="Servis"]').click();
         await page
@@ -106,6 +132,7 @@ export async function serve() {
         await page.locator('[data-menu="Akun"]').click();
         await click("Tampilan");
         await click("Klasik");
+        await saveAppearance(page);
         await page.setViewportSize({ width: 390, height: 844 });
         await page.locator('[data-menu="Kasir"]').click();
         await page
@@ -119,6 +146,9 @@ export async function serve() {
         });
         await page.reload();
         await page.locator('[data-menu="Kasir"]').click();
+        await page
+          .locator('html[data-layout="side"][data-theme="dark"] .shelf.list')
+          .waitFor();
         await page.locator(".jump").waitFor();
         const urls = await page.evaluate(async () =>
           Promise.all(
@@ -160,6 +190,7 @@ async function checkThemes(page: Page, origin: string, password: string) {
     await page.locator('[data-menu="Akun"]').click();
     await click("Tampilan");
     await click(name);
+    await saveAppearance(page);
     await page.locator('[data-menu="Kasir"]').click();
     await page.locator(".jump").waitFor();
     expect(await page.locator(".modern-nav").isVisible()).toBe(
@@ -223,14 +254,9 @@ async function checkThemes(page: Page, origin: string, password: string) {
     }
     await click("Pas");
     await click("Bayar Rp32.000");
+    await expectPaidReceipt(page, "Rp32.000");
     const receipt = await page.locator(".paper").innerText();
-    for (const line of [
-      "LUNAS",
-      "Saus",
-      "Level 2",
-      "Topping",
-      "TOTAL Rp32.000",
-    ]) {
+    for (const line of ["Saus", "Level 2", "Topping"]) {
       expect(receipt).toContain(line);
     }
     if (process.env.POS_RECEIPT_DIR) {

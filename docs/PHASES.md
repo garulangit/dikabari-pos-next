@@ -37,3 +37,36 @@ masih terbuka. Tidak ada perubahan status staging atau produksi.
 ## Navigasi Modern · Fase 3
 
 - 🧪 `fase/3-navigasi-modern` dari `feat/tampilan` pada `cd6d4d5f3fe3025aab3b9b5d34bbb16c039611bb`. Tombol Kasir di tengah, tab Kasir/Servis sesuai izin, bar pesanan saat layar tegak dan dua kolom saat mendatar. [Hasil uji dan bukti layar](AUDIT-LOG.md#fase-3-navigasi-modern) siap untuk ditinjau pemilik. Belum merge atau deploy.
+
+## Fase 8 · Stabilisasi ONLINE, tahap paket 01
+
+🧪 Branch lokal `fase/8-stabilisasi-tes-ci` dari `main` pada
+`e5f47a9862e96b209ec0bbf3f3490b7ad331147d`. Menunggu CI pada SHA
+kandidat dan audit lead. Staging, pilot dan produksi belum diuji.
+
+| Uji | Hasil awal | Verifikasi lokal setelah koreksi tes |
+| --- | --- | --- |
+| T01 | 18/18 tanpa browser. Dengan Chromium 18/20, gagal pada struk dan pemulihan mode Baris. | 18/18 tanpa browser, 21/21 dengan Chromium (17 API dan 4 web). Satu tes browser baru menolak struk dengan total atau status salah. |
+| T02 | Profil simulasi tidak memenuhi kontrak `me`. Skrip berhenti di 390×844. | Profil kosong 360×800 membuka Modern. Klasik, Baris dan Gelap bertahan setelah disimpan dan dimuat ulang. Lima ukuran asli lulus. Struk Rp12.000 dan Rp32.000 berstatus LUNAS. |
+
+Dari akar repo gunakan Node 24, PostgreSQL sementara dan Chromium sebagai
+pengguna biasa. Jalankan skrip tampilan terpisah dari hitungan Vitest.
+
+```sh
+set -eu
+npm ci
+npm run typecheck
+npm run lint
+env -u POS_TEST_BROWSER npm test
+VITE_API_ORIGIN="" npm run build
+POS_TEST_BROWSER="$(command -v chromium)"
+test -x "$POS_TEST_BROWSER"
+export POS_TEST_BROWSER
+TZ=UTC npm test
+TZ=UTC node apps/web/test/display.mjs
+```
+
+CI memeriksa bundel lokal setelah build dan mencatat SHA serta checksum.
+Tidak ada perubahan aplikasi, skema atau dependensi. Audit lengkap masih
+melaporkan tiga temuan tinggi dan satu sedang pada dependensi pengembangan.
+Enam temuan P1 dari paket tetap terbuka. Tahap 02 menunggu persetujuan lead.
