@@ -70,3 +70,22 @@ CI memeriksa bundel lokal setelah build dan mencatat SHA serta checksum.
 Tidak ada perubahan aplikasi, skema atau dependensi. Audit lengkap masih
 melaporkan tiga temuan tinggi dan satu sedang pada dependensi pengembangan.
 Enam temuan P1 dari paket tetap terbuka. Tahap 02 menunggu persetujuan lead.
+
+## Autopilot V2 · Tahap 02 (fase/9-autopilot-v2)
+
+Dasar main 9efdec12018dccd82706eb24121abe82869ec292. Tahap 01 sudah masuk
+main, [CI 53328328764](https://github.com/garulangit/dikabari-pos-next/actions/runs/53328328764)
+lulus pada branch sebelumnya. Instruksi V2 pemilik mengizinkan push per tahap.
+
+- P1-01 hanya membatasi diskon positif. P1-02 menolak tabrakan nama pada
+  produk tertaut. Nama yang terlanjur bentrok perlu ditinjau pemilik.
+- P1-06 memakai migrasi aditif 012 sebelum klien baru. Permintaan kasir
+  terdaftar sebelum bayar, lalu klien mengonfirmasi penerimaan struk. Jika
+  jaringan terputus, cek status dengan kunci asal. Konfirmasi tutup sif membawa
+  daftar peringatan persis ke sif berikutnya. Hanya pemilik yang bisa menutup
+  pemeriksaan manual. Jangan tutup tanpa struk jika dana belum cocok.
+  Penutupan tanpa struk mengunci kunci lama, tidak mengubah kas atau stok.
+  Klien lama yang belum mendaftar tidak tercakup secara retroaktif.
+- Input nominal menampilkan titik ribuan, nilai form tetap digit rupiah.
+  Uji lokal mencakup paste, data awal, respons hilang, isolasi toko, izin
+  dan replay. Tidak mengubah DB bersama atau menerbitkan aplikasi.

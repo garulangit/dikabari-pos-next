@@ -141,6 +141,8 @@ const data = {
   },
   products,
   shifts: [],
+  "option-groups": [],
+  "pay/reviews": [],
   sales: rows,
   reports: {
     rows,
@@ -435,6 +437,17 @@ async function check(width, height) {
     await capture("pesanan-modern");
     await click(".discount-toggle");
     const discount = page.getByLabel("Diskon rupiah");
+    await discount.selectText();
+    await discount.pressSequentially("1000");
+    assert.equal(await discount.inputValue(),"1.000");
+    await discount.selectText();
+    await discount.evaluate(el=>{
+      const clipboardData=new DataTransfer();
+      clipboardData.setData("text/plain","Rp12.000");
+      el.dispatchEvent(new ClipboardEvent("paste",{clipboardData,bubbles:true,cancelable:true}));
+    });
+    assert.equal(await discount.inputValue(),"12.000");
+    assert.match(await find(".checkout").innerText(), /Rp48.000/);
     await discount.fill("1000");
     assert.match(await find(".checkout").innerText(), /Rp59.000/);
     const discounted = await size(".checkout");
@@ -498,6 +511,17 @@ async function check(width, height) {
     await find(".catalog-list article").waitFor();
     await capture("produk");
     assert.ok((await size(".catalog-list h3")).width > 75);
+    if (width === 390) {
+      await page.locator(".catalog-list article").first().getByText("Edit",{exact:true}).click();
+      const price = page.getByLabel("Harga jual", {exact:true});
+      assert.equal(await price.inputValue(), "15.000");
+      assert.equal(await page.getByLabel("Modal", {exact:true}).inputValue(),"3.500");
+      await price.fill("12000");
+      assert.equal(await price.inputValue(),"12.000");
+      assert.equal(await price.evaluate(el=>new FormData(el.form).get("price")), "12000");
+      await click(".product-editor .link");
+      await find(".catalog-list article").waitFor();
+    }
     await click("[data-section=Stok]");
     await find(".inventory-list button").waitFor();
     await capture("stok");

@@ -73,3 +73,12 @@ it("grup wajib harus dipilih, topping boleh banyak, harga = dasar + selisih", ()
     { group: 0, option: 0 }, { group: 0, option: 1 }, { group: 1, option: 0 },
   ] })).toBeNull();
 });
+
+import { formatRupiahInput, pastedRupiah } from "./Rupiah";
+it("formats loaded rupiah and accepts only whole pasted amounts", () => {
+  for(const [digits,display] of [["",""],["0","0"],["1000","1.000"],["12000","12.000"],["999999999999","999.999.999.999"]]){
+    expect(formatRupiahInput(digits)).toBe(display);
+    if(digits) expect(pastedRupiah("Rp "+display)).toBe(digits);
+  }
+  for(const value of ["12,50","1.5","-1000","1e4"]) expect(pastedRupiah(value)).toBeNull();
+});

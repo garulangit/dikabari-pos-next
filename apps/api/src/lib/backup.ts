@@ -18,6 +18,7 @@ const tenantTables = [
   "repair_quote_history",
   "repair_deposits",
   "pos_payment_requests",
+  "pos_payment_reviews",
 ] as const;
 const utf8 = new TextEncoder();
 export async function backup(env: Env) {

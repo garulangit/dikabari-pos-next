@@ -1,3 +1,4 @@
+import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
@@ -132,11 +133,9 @@ export function OpenShift({ onOpened }: { onOpened: () => void }) {
           onOpened();
         }}
       >
-        <Field
+        <Rupiah
           name="cash"
-          type="number"
           label="Saldo awal tunai (Rp)"
-          inputMode="numeric"
           defaultValue={0}
         />
       </Form>
@@ -146,12 +145,31 @@ export function OpenShift({ onOpened }: { onOpened: () => void }) {
 export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
   const { data, error, refresh } = useLoad(() => call(s.shifts, {}));
   const [selected, select] = useState<number>();
+  const checks = useLoad(() => call(s.reviews, {}));
+  const warnings = checks.error ? <LoadError error={checks.error} retry={checks.refresh} /> :
+    checks.data?.length ? <section className="card" role="alert">
+      <h2>Pembayaran perlu diperiksa</h2>
+      <p>Jangan tagih ulang. Cocokkan uang dan struk bersama pemilik.</p>
+      {checks.data.map(x=><div key={x.id} className="row">
+        <b>Sif #{x.shift_id} · Pemeriksaan #{x.id}</b>
+        {x.method && <span>{date(x.created_at!)} · {x.method.toUpperCase()} · {x.number ? x.number+" "+rp(x.total!) : "Belum ada struk"}</span>}
+        {u.role==="owner" && <Action run={async()=>{
+          if(!confirm(x.number ? "Struk dan uang sudah dicocokkan?" : "Pastikan tidak ada dana yang perlu dibukukan. Tutup permintaan dan blokir kirim ulang?")) return;
+          await call(s.review,{id:x.id,recorded:!!x.number});
+          checks.refresh();
+          refresh();
+        }}>{x.number ? "Konfirmasi struk" : "Tutup tanpa penjualan"}</Action>}
+      </div>)}
+      <button onClick={checks.refresh}>Periksa lagi</button>
+    </section> : null;
+  const [actual, setActual] = useState("");
   const current = data?.find((h) => h.user_id === u.id && !h.closed_at);
   const h = data?.find((h) => h.id === selected);
   if (h)
     return (
       <>
-        <button className="link" onClick={() => select(undefined)}>
+        {warnings}
+        <button className="link" onClick={() => {setActual(""); select(undefined);}}>
           <Glyph name="arrow-left" />
           Riwayat sif
         </button>
@@ -188,6 +206,7 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
               title="Tutup sif"
               submit="Tutup sif"
               onSave={async (f) => {
+                const carry=checks.data?.filter(x=>x.shift_id===h.id).map(x=>x.id) ?? [];
                 if (
                   !confirm(
                     "Tutup sif?\nKas awal " + rp(h.opening_cash) +
@@ -196,24 +215,25 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
                     "\nSeharusnya di laci " + rp(h.expected) +
                     "\nDihitung di laci " + rp(+f.actual) +
                     "\nSelisih " + rp(+f.actual - h.expected) +
-                    "\nSemua draf dan pembayaran sudah dicocokkan?",
+                    (carry.length ? "\nAda "+carry.length+" pembayaran belum pasti. Teruskan peringatan ke sif berikutnya?" : "\nSemua draf dan pembayaran sudah dicocokkan?"),
                   )
                 )
                   return "Sif tetap terbuka.";
                 await call(s.close, {
                   id: h.id,
+                  carry,
                   actual: +f.actual,
                   expected: h.expected,
                 });
+                setActual("");
                 refresh();
               }}
             >
-              <Field
+              <Rupiah
                 label="Saldo akhir di laci (Rp)"
-                type="number"
-                name="actual"
+                name="actual" value={actual} onValue={setActual}
               />
-              <button type="button" onClick={(e) => { const i = e.currentTarget.form?.elements.namedItem("actual") as HTMLInputElement; if (i) i.value = String(h.expected); }}>
+              <button type="button" disabled={h.expected < 0} onClick={() => setActual(String(h.expected))}>
                 Sesuai kas ({rp(h.expected)}) — selisih Rp0
               </button>
             </Form>
@@ -224,6 +244,7 @@ export function Shifts({ u, go }: { u: s.User; go: (v: string) => void }) {
   return (
     <>
       {error ? <LoadError error={error} retry={refresh} /> : !data && <Loading label="Memuat sif…" />}
+      {warnings}
       {current ? (
         <section className="card">
           <div className="row justify-between">

@@ -1,3 +1,4 @@
+import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import * as s from "@pos/shared";
@@ -477,10 +478,9 @@ export function Plan() {
         <p className="muted">
           Perubahan masa uji coba berlaku untuk pendaftaran baru.
         </p>
-        <Field
+        <Rupiah
           label="Harga per bulan (Rp)"
           name="price"
-          type="number"
           defaultValue={data.monthly_price}
         />
         <Field
@@ -549,10 +549,9 @@ export function Renewal({
               value={months}
               onChange={(e) => set(+e.target.value)}
             />
-            <Field
+            <Rupiah
               label="Nominal diterima"
               name="amount"
-              type="number"
               placeholder={rp(months * (data?.monthly_price || 0))}
               required={false}
             />

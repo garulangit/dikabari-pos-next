@@ -238,6 +238,14 @@ export function catalog(app: API) {
         ).length === imageIds.length,
         "Foto opsi tidak ditemukan.",
       );
+    if (d.id) {
+      const linked = await sql`select p.modifiers from pos_product_option_groups a
+        join products p on p.id=a.product_id and p.merchant_id=a.merchant_id
+        where a.merchant_id=${m} and a.group_id=${d.id}`;
+      check(!linked.some(p => p.modifiers?.some((x: {name:string}) =>
+        x.name.trim().toLowerCase() === d.name.toLowerCase())),
+        "Nama grup bentrok dengan pilihan lokal produk. Gunakan nama lain.", 409);
+    }
     const [clash] =
       await sql`select id from pos_option_groups where merchant_id=${m} and lower(name)=lower(${d.name}) and id is distinct from ${d.id ?? null}`;
     check(!clash, "Nama grup sudah dipakai.");

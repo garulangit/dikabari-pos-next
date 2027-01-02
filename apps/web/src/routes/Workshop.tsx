@@ -1,3 +1,4 @@
+import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
@@ -953,15 +954,14 @@ function Quote({ t, refresh }: Detail) {
                   )
                 }
               />
-              <Field
+              <Rupiah
                 label="Harga"
-                type="number"
                 min={0}
                 value={l.price}
-                onChange={(e) =>
+                onValue={(raw) =>
                   set(
                     lines.map((x) =>
-                      x === l ? { ...l, price: +e.target.value } : x,
+                      x === l ? { ...l, price: +raw } : x,
                     ),
                   )
                 }
@@ -991,15 +991,14 @@ function Quote({ t, refresh }: Detail) {
                 )
               }
             />
-            <Field
+            <Rupiah
               label="Harga"
-              type="number"
               readOnly={!p?.flexible_price}
               value={l.price}
-              onChange={(e) =>
+              onValue={(raw) =>
                 set(
                   lines.map((x) =>
-                    x === l ? { ...l, price: +e.target.value } : x,
+                    x === l ? { ...l, price: +raw } : x,
                   ),
                 )
               }
@@ -1095,7 +1094,7 @@ function Payments({ t, u, refresh }: Detail) {
             refresh();
           }}
         >
-          <Field label="DP (Rp)" name="amount" type="number" min={1} />
+          <Rupiah label="DP (Rp)" name="amount" min={1} />
           {choice}
         </Form>
       )}
@@ -1138,9 +1137,8 @@ function Payments({ t, u, refresh }: Detail) {
         >
           {remaining > 0 && choice}
           {method === "cash" && remaining > 0 && (
-            <Field
+            <Rupiah
               label="Diterima"
-              type="number"
               name="paid"
               min={remaining}
               defaultValue={remaining}

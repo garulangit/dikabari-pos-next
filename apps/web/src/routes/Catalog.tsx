@@ -1,3 +1,4 @@
+import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useViewMode } from "../lib/view";
 import { useState } from "react";
@@ -30,14 +31,13 @@ function ChoicesEditor({
               )
             }
           />
-          <Field
+          <Rupiah
             label="Harga ekstra"
-            type="number"
             value={v.price}
-            onChange={(e) =>
+            onValue={(raw) =>
               set(
                 choices.map((a, j) =>
-                  i === j ? { ...a, price: +e.target.value } : a,
+                  i === j ? { ...a, price: +raw } : a,
                 ),
               )
             }
@@ -127,17 +127,15 @@ function Edit({ p, done }: { p?: Product; done: () => void }) {
         defaultValue={p?.description || ""}
       />
       <div className="grid grid-cols-2 gap-2">
-        <Field
+        <Rupiah
           label="Harga jual"
           name="price"
-          type="number"
           min={1}
           defaultValue={p?.price}
         />
-        <Field
+        <Rupiah
           label="Modal"
           name="cost"
-          type="number"
           defaultValue={p?.cost ?? 0}
         />
         <Field

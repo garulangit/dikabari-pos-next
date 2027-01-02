@@ -48,7 +48,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
-  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login"]) {
+  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login", "012_payment_reviews"]) {
     await db.unsafe(readFileSync(`../../packages/db/migrations/${migration}.sql`, "utf8"));
   }
 }, 30000);
@@ -394,14 +394,17 @@ if (process.env.POS_TEST_BROWSER)
       await click("Lanjutkan");
       await page.locator(".checkout").click();
       await click("Pas");
+      expect(await page.getByLabel("Uang diterima").inputValue()).toBe("12.000");
       await click("Bayar Rp12.000");
       // Judul "belum pasti" sudah muncul saat penulisan draf, sebelum API menerima pembayaran.
       await page.getByText(/Periksa status sebelum menerima uang lagi/).waitFor();
       expect(droppedStatus).toBe(200);
+      expect((await post("pay/reviews",{},owner)).result[0].total).toBe(12000);
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
       await click("Periksa status pembayaran");
       await expectPaidReceipt(page, "Rp12.000");
+      await expect.poll(async()=>(await post("pay/reviews",{},owner)).result).toEqual([]);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(390);
@@ -973,4 +976,57 @@ it("accepts only merchant-owned legacy UUID media keys", () => {
   expect(ownedImage(key, 8, "logo")).toBe(false);
   expect(ownedImage(key, 9, "products")).toBe(false);
   expect(ownedImage(key + "/../x", 9, "logo")).toBe(false);
+});
+
+it("P1-01 accepts full-price cash and QRIS but rejects one rupiah without permission", async () => {
+  await post("staff/add", { username:"normal", name:"Normal", current:pass, password:pass, permissions:{diskon:false} }, owner);
+  const staff = await sign("normal");
+  const {id:shift_id} = (await post("shifts/open",{cash:0},staff)).result;
+  const {id} = (await post("products/save",{...item,sku:"normal",name:"Normal",variants:[],modifiers:[]},owner)).result;
+  const product = async () => (await post("terminal",{},staff)).result.products.find((p:{id:number})=>p.id===id);
+  const data = { shift_id, payment_method:"cash", paid:10000, order_type:"dine_in", discount:0, qris_confirmed:false,
+    items:[{product_id:id,catalog_key:(await product()).catalog_key,quantity:1,modifiers:[]}] };
+  await post("pay",{...data,idempotency_key:crypto.randomUUID(),discount:1},staff,422);
+  for (const payment_method of ["cash","qris"]) {
+    const pay = {...data,payment_method,qris_confirmed:true,idempotency_key:crypto.randomUUID()};
+    const sale = (await post("pay",pay,staff)).result;
+    expect(sale.total).toBe(10000);
+    expect((await post("pay",pay,staff)).result.id).toBe(sale.id);
+  }
+  expect((await product()).stock).toBe(8);
+});
+it("P1-02 preserves both catalogs after a conflicting template rename", async ()=>{
+  const group={name:"Suhu",multiple:false,required:false,options:[{name:"Es",price:0}]};
+  const {id}=(await post("option-groups/save",group,owner)).result;
+  await post("products/save",{...item,name:"Es",sku:"es",option_group_ids:[id]},owner);
+  const before=(await post("products",{},owner)).result;
+  await post("option-groups/save",{...group,id,name:"  eKStRa "},owner,409);
+  expect((await post("products",{},owner)).result).toEqual(before);
+  await post("terminal",{},owner);
+  await post("products",{},other);
+});
+it("P1-06 carries missing requests across shifts and fences delayed payment after review",async()=>{
+  const staff=await sign("normal");
+  const {shift,products}=(await post("terminal",{},staff)).result;
+  const key=crypto.randomUUID();
+  const p=products.find((x:{name:string})=>x.name==="Normal");
+  const payment={shift_id:shift,idempotency_key:key,items:[{product_id:p.id,quantity:1,catalog_key:p.catalog_key,modifiers:[]}],paid:10000,order_type:"dine_in",discount:0,payment_method:"cash",qris_confirmed:false};
+  const start=async()=> (await post("pay/prepare",payment,staff)).result;
+  const {id}=await start();
+  expect((await start()).id).toBe(id);
+  await post("pay",{...payment,paid:20000},staff,409);
+  const close={id:shift,actual:10000,expected:10000};
+  await post("shifts/close",close,staff,409);
+  await post("shifts/close",{...close,carry:[id]},staff);
+  await post("shifts/open",{cash:0},staff);
+  const alerts=async(c:string)=>(await post("pay/reviews",{},c)).result;
+  expect(await alerts(other)).toEqual([]);
+  expect(await alerts(cashier)).toEqual([{id,shift_id:shift}]);
+  const review={id,recorded:false};
+  await post("pay/review",review,staff,403);
+  await post("pay/review",review,other,404);
+  await post("pay/review",review,owner);
+  expect(await alerts(owner)).toEqual([]);
+  await post("pay",payment,staff,409);
+  expect((await post("pay/status",{key},staff)).result).toBeNull();
 });

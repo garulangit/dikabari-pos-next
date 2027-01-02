@@ -1,3 +1,4 @@
+import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useState, useEffect, useRef } from "react";
 import * as s from "@pos/shared";
@@ -195,13 +196,12 @@ function Options({
             </fieldset>
           ))}
           {p.flexible_price && (
-            <Field
-              type="number"
+            <Rupiah
               label="Harga jasa"
               name="price"
               min={1}
               value={servicePrice}
-              onChange={(e) => setServicePrice(+e.target.value)}
+              onValue={(raw) => setServicePrice(+raw)}
             />
           )}
           <Field
@@ -508,7 +508,10 @@ function Register({
     setStage(lookup ? "Memeriksa status pembayaran…" : "Mengirim pembayaran… jangan tutup halaman ini.");
     say("");
     try {
-      if (!lookup && !(await write({ active, held, pending: payment }))) return;
+      if (!lookup) {
+        await call(s.preparePay, payment);
+        if (!(await write({ active, held, pending: payment }))) return;
+      }
       const result = lookup
         ? await call(s.status, { key: payment.idempotency_key })
         : await call(s.pay, payment);
@@ -523,6 +526,9 @@ function Register({
         choose("cash");
         confirmQR(false);
         paymentDialog.current?.close();
+        // A failed acknowledgement leaves the server warning for manual review.
+        await call(s.acknowledge, {key:payment.idempotency_key}).catch(() =>
+          say("Struk tercatat. Konfirmasi penerimaan belum terkirim, periksa Sif."));
         refresh();
       }
     } catch (e) {
@@ -599,6 +605,9 @@ function Register({
       }}
     >
       <div className="catalog-col">
+        {data.unresolved > 0 && <button className="notice" role="alert" onClick={()=>go("Sif")}>
+          {data.unresolved} pembayaran belum pasti · Periksa di Sif sebelum menagih
+        </button>}
         <LoadError error={error} retry={refresh} />
         <div className="catalog-bar">
           <div className="row chips">
@@ -995,11 +1004,10 @@ function Register({
                 <span>{rp(total + active.discount)}</span>
               </div>
               {u.permissions.diskon && adjusting && (
-                <Field
-                  type="number"
+                <Rupiah
                   label="Diskon rupiah"
                   value={active.discount}
-                  onChange={(e) => change({ discount: +e.target.value })}
+                  onValue={(raw) => change({ discount: +raw })}
                 />
               )}
 
@@ -1050,11 +1058,10 @@ function Register({
             </div>
             {method === "cash" ? (
               <>
-                <Field
-                  type="number"
+                <Rupiah
                   label="Uang diterima"
                   value={cash}
-                  onChange={(e) => tender(e.target.value)}
+                  onValue={(raw) => tender(raw)}
                 />
                 <div className="row">
                   {[total, 20000, 50000, 100000]

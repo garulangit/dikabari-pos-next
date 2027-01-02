@@ -491,7 +491,7 @@ export const open = endpoint(
 );
 export const close = endpoint(
   "shifts/close",
-  z.object({ id, actual: money, expected: z.number().safe().int() }).strict(),
+  z.object({ id, actual: money, carry: z.array(id).optional(), expected: z.number().safe().int() }).strict(),
   ok,
 );
 export const terminal = endpoint(
@@ -503,6 +503,7 @@ export const terminal = endpoint(
     products: z.array(product),
     frequent: z.array(id),
     next_queue: id,
+    unresolved: money.default(0),
   }),
 );
 export const settings = endpoint(
@@ -964,3 +965,11 @@ export const notify = endpoint(
     .strict(),
   ok,
 );
+
+export const preparePay = endpoint("pay/prepare", payment, z.object({ id }));
+export const reviews = endpoint("pay/reviews",empty,z.array(z.object({
+  id, shift_id:id, method:method.optional(), created_at:stamp.optional(),
+  number:z.string().nullable().optional(), total:money.nullable().optional()
+})));
+export const review = endpoint("pay/review",z.object({id, recorded:z.boolean()}).strict(),ok);
+export const acknowledge = endpoint("pay/ack",z.object({key}).strict(),ok);

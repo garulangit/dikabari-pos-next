@@ -40,6 +40,11 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
     replay(u.id, hash, prior.user_id, prior.request_hash);
     return prior.id as number;
   }
+  const [intent] = await sql`select * from pos_payment_reviews where merchant_id=${m} and idempotency_key=${key}`;
+  if (intent) {
+    replay(u.id, hash, intent.user_id, intent.request_hash);
+    check(!intent.cancelled, "Permintaan ditutup oleh pemilik.",409);
+  }
   await requireShift(sql, u, d.shift_id);
   await sql`insert into pos_payment_requests(merchant_id,user_id,idempotency_key,request_hash,payload) values(${m},${u.id},${key},${hash},${data}::jsonb)`;
   const catalog = d.items.length
@@ -144,7 +149,7 @@ export async function checkout(sql: Tx, u: Actor, d: s.Payment, t?: Repair) {
     "Total tidak sah.",
   );
   check(
-    u.role === "owner" || (u.permissions.diskon && d.discount * 100 <= subtotal * u.cashier_discount!),
+    d.discount === 0 || u.role === "owner" || (u.permissions.diskon && d.discount * 100 <= subtotal * u.cashier_discount!),
     "Diskon melebihi izin kasir.",
   );
   const method = due ? d.payment_method : t?.method;
@@ -209,6 +214,9 @@ export function sales(app: API) {
       r && !r.closed_at && r.expected === d.expected,
       "Sif atau saldo berubah. Muat ulang.",
     );
+    const open = await sql`select id from pos_payment_reviews where merchant_id=${u.merchant_id} and shift_id=${d.id} and resolved_at is null order by id`;
+    check(JSON.stringify(open.map(x=>x.id)) === JSON.stringify(d.carry ?? []),
+      "Ada perubahan pembayaran belum pasti. Muat ulang dan periksa sif.",409);
     await sql`update shifts set closed_at=now(),expected_cash=${d.expected},actual_cash=${d.actual},discrepancy=${d.actual - d.expected},updated_at=now() where merchant_id=${u.merchant_id} and id=${d.id}`;
     await audit(sql, u.merchant_id, u.id, "shift.closed", d);
     return { ok: true };
@@ -223,6 +231,7 @@ export function sales(app: API) {
     check(c.env.DRAFT_SECRET?.length >= 32, "Kunci draf belum dikonfigurasi.");
     return {
       shift: r.id,
+      unresolved: (await sql`select count(*) n from pos_payment_reviews where merchant_id=${m} and resolved_at is null`)[0].n,
       scope: await digest(
         [c.env.DRAFT_SECRET, m, u.id, u.session_version, r.id].join(":"),
       ),
@@ -232,6 +241,47 @@ export function sales(app: API) {
         await sql`select coalesce(max(queue_number),0)+1 as n from sales where merchant_id=${m} and (created_at+interval '7 hours')::date=(now()+interval '7 hours')::date`
       )[0].n,
     };
+  });
+  // Register first so even a POST /pay that never reaches the Worker leaves a warning.
+  route(app,s.preparePay,"shop",async(sql,d,u)=>{
+    const m=u.merchant_id, key=d.idempotency_key;
+    const hash=await digest(JSON.stringify({payment:d}));
+    const [old]=await sql`select * from pos_payment_reviews where merchant_id=${m} and idempotency_key=${key}`;
+    if(old){
+      replay(u.id,hash,old.user_id,old.request_hash);
+      check(!old.cancelled,"Permintaan ditutup oleh pemilik.",422);
+      return old;
+    }
+    await requireShift(sql,u,d.shift_id);
+    const [prior]=await sql`select user_id,request_hash from sales where merchant_id=${m} and idempotency_key=${key}`;
+    if(prior) replay(u.id,hash,prior.user_id,prior.request_hash);
+    const [row]=await sql`insert into pos_payment_reviews(merchant_id,user_id,shift_id,idempotency_key,request_hash,method)
+      values(${m},${u.id},${d.shift_id},${key},${hash},${d.payment_method}) returning id`;
+    await audit(sql,m,u.id,"payment.prepared",{id:row.id,shift:d.shift_id});
+    return row;
+  });
+  route(app,s.reviews,"shop",async(sql,_,u)=>{
+    const rows=await sql`select r.id,r.shift_id,r.user_id,r.created_at,r.method,a.number,a.total
+      from pos_payment_reviews r left join sales a on a.merchant_id=r.merchant_id and a.idempotency_key=r.idempotency_key::text
+      where r.merchant_id=${u.merchant_id} and r.resolved_at is null order by r.id`;
+    return rows.map(r=>u.role==="owner"||r.user_id===u.id?r:{id:r.id,shift_id:r.shift_id});
+  });
+  route(app,s.acknowledge,"shop",async(sql,d,u)=>{
+    const [r]=await sql`update pos_payment_reviews r set resolved_at=now()
+      where r.merchant_id=${u.merchant_id} and r.user_id=${u.id} and r.idempotency_key=${d.key} and resolved_at is null
+      and exists(select 1 from sales where merchant_id=r.merchant_id and user_id=r.user_id and idempotency_key=r.idempotency_key::text) returning r.id`;
+    if(r) await audit(sql,u.merchant_id,u.id,"payment.received",{id:r.id});
+    return {ok:true};
+  });
+  route(app,s.review,"owner",async(sql,d,u)=>{
+    const [r]=await sql`select r.id,a.id sale from pos_payment_reviews r
+      left join sales a on a.merchant_id=r.merchant_id and a.idempotency_key=r.idempotency_key::text
+      where r.merchant_id=${u.merchant_id} and r.id=${d.id} and r.resolved_at is null`;
+    check(r,"Pemeriksaan tidak ditemukan.",404);
+    check(Boolean(r.sale)===d.recorded,"Status berubah. Periksa lagi.",409);
+    await sql`update pos_payment_reviews set resolved_at=now(),cancelled=${!r.sale} where merchant_id=${u.merchant_id} and id=${d.id}`;
+    await audit(sql,u.merchant_id,u.id,"payment.reviewed",{...d,sale:r.sale});
+    return {ok:true};
   });
   route(app, s.pay, "shop", async (sql, d, u) =>
     receipt(sql, u, await checkout(sql, u, d)),
