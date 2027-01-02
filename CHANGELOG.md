@@ -1,5 +1,12 @@
 # Perubahan Dikabari POS
 
+## v1.2.0 · kandidat lokal
+
+- Stock Opname dalam menu Stok dengan hitungan fisik, alasan selisih,
+  penyesuaian tercatat dan laporan sesi. Memerlukan migrasi 013.
+- Dashboard dengan lima pilihan periode WIB dan ringkasan opname.
+- Profil memuat identitas usaha, logo dan enam pilihan warna.
+
 ## v1.1.1 · kandidat lokal
 
 - Kasir tanpa hak diskon tetap dapat berjualan dengan harga penuh. Input

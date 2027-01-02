@@ -38,6 +38,7 @@ try {
       "../../packages/db/migrations/009_choose_on_click.sql",
       "../../packages/db/migrations/010_notification_dismissals.sql",
       "../../packages/db/migrations/011_google_login.sql",
+      "../../packages/db/migrations/013_inventory_brand.sql",
       "../../packages/db/migrations/012_payment_reviews.sql",
     ])
       await sql.unsafe(readFileSync(name, "utf8"));

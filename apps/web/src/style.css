@@ -2292,3 +2292,40 @@ footer a:hover{color:var(--accent)}
 .stage-segments button.active{background:var(--brand,#17603a);color:#fff}
 .stage-segments button:disabled{opacity:.45;cursor:not-allowed}
 .stage-slider input[type="range"]{width:100%;accent-color:var(--brand,#17603a);margin:0}
+
+[data-palette="hutan"] { --accent: light-dark(#006f52,#68e6ab); }
+[data-palette="laut"] { --accent: light-dark(#085fa8,#86caff); }
+[data-palette="nila"] { --accent: light-dark(#4b43bb,#b7b3ff); }
+[data-palette="anggur"] { --accent: light-dark(#97256f,#ff9cdc); }
+[data-palette="tanah"] { --accent: light-dark(#994016,#ffb18a); }
+[data-palette="batu"] { --accent: light-dark(#485667,#c8d6e5); }
+.business-profile, .count-head, .count-summary {
+  background: linear-gradient(115deg,color-mix(in srgb,var(--accent) 9%,var(--panel)),var(--panel));
+  border: var(--stroke);
+  border-inline-start: 4px solid var(--accent);
+}
+.brand-identity {display:flex; gap:16px;align-items:center;overflow-wrap:anywhere;}
+.brand-identity img,.brand-identity strong { width:64px;height:64px;border-radius:18px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--accent);color:var(--panel);font-size:21px;}
+.brand-identity small,.count-head small {letter-spacing:.1em;font-size:11px;font-weight:700;color:var(--accent);}
+.business-profile form {margin-top:12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);}
+.palette {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.palette button {padding:4px; font-size:12px;text-transform:capitalize;gap:4px;}
+.palette i {display:inline-block;border-radius:50%;background:var(--accent);width:12px;height:12px;}
+.palette button[aria-pressed=true] {border:2px solid var(--accent);color:var(--accent);}
+.count-head progress {accent-color:var(--accent);width:100%;}
+.count-row { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;overflow-wrap:anywhere; }
+.count-row small {display:block;}
+.count-row input,.count-row select {width:100%;min-width:0;}
+.segments.periods {display:flex;flex-wrap:wrap;gap:4px;}
+.periods button {min-height:48px;flex:1 0 auto;padding-inline:10px;}
+.badge[data-status=completed] {background:light-dark(#d1fae5,#064e3b);color:light-dark(#065f46,#a7f3d0);}
+@media screen {
+.receipt-head [data-status=completed] {color:#006747;}
+.receipt-head [data-status=cancelled],.receipt-head [data-status=refunded]{color:#b42318;}
+}
+@media(min-width:850px) {
+  .count-row {grid-template-columns:2fr 1fr 1fr 1.4fr;}
+  .palette {grid-template-columns:repeat(6,minmax(0,1fr));}
+  .business-profile form {grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:end;}
+  .business-profile form button[type=submit]{justify-self:start;}
+}

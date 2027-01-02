@@ -259,7 +259,7 @@ async function checkFreshProfile() {
     await page.locator('html[data-theme="dark"]').waitFor();
     await page.emulateMedia({ colorScheme: "light" });
     await page.locator('html[data-theme="light"]').waitFor();
-    await button("Pengaturan").click();
+    await button("Profil").click();
     await button("Tampilan").click();
     for (const name of ["Modern", "Kotak", "Terang"])
       assert.equal(await button(name).getAttribute("aria-pressed"), "true");
@@ -369,7 +369,7 @@ async function check(width, height) {
     await save();
     await find(".modern-nav").waitFor();
     const navLabels = () => page.locator(".modern-nav button").allInnerTexts();
-    assert.deepEqual(await navLabels(), ["Home", "Transaksi", "Kasir", "Katalog", "Pengaturan"]);
+    assert.deepEqual(await navLabels(), ["Home", "Transaksi", "Kasir", "Katalog", "Profil"]);
     assert.equal(await page.locator(".sidebar").count(), 0);
     assert.equal(await page.locator("[data-section=Servis]").count(), 0);
     assert.equal(await button("Modern").getAttribute("aria-pressed"), "true");
@@ -526,9 +526,58 @@ async function check(width, height) {
     await find(".inventory-list button").waitFor();
     await capture("stok");
     assert.ok((await size(".inventory-list button span")).width > 80);
+    async function both(name) {
+      await page.evaluate(() => window.scrollTo(0,0));
+      await capture(name);
+      await button("Mode gelap").click();
+      await find('html[data-theme="dark"]').waitFor();
+      await capture(name+"-gelap");
+      await button("Mode terang").click();
+      await find('html[data-theme="light"]').waitFor();
+    }
+    const summary = {
+      id:1, opened_by:1, closed_by:1,state:"closed",revision:1,matched:1,delta:-1,value:-3500,
+      opened_at:"2026-11-20T04:15:00Z",closed_at:"2026-11-20T05:00:00Z"
+    };
+    const countItems = [
+      {id:1,name:menu[0][0],expected:10,actual:9,cost:3500,reason:"rusak"},
+      {id:2,name:menu[1][0],expected:5,actual:5,cost:4500}
+    ];
+    mock.counts=[summary];
+    mock["counts/read"]={...summary,items:countItems};
+    mock["counts/open"]={...summary, id:2, state:"open",closed_at:null,closed_by:null,
+      revision:0,matched:null,delta:null,value:null,
+      items:countItems.map(x=>({...x,actual:null,reason:undefined}))};
+    mock.reports={...data.reports,count:summary};
+    await button("Stock Opname").click();
+    await button("Lihat sesi #1").waitFor();
+    await both("opname");
+    await button("Lihat sesi #1").click();
+    await find(".count-row").waitFor();
+    assert.ok(await find(".count-row input").isDisabled());
+    await both("opname-laporan");
+    await button("← Semua sesi").click();
+    await button("Buka sesi opname").click();
+    const units=page.locator(".count-row input");
+    await units.nth(0).fill("9");
+    await units.nth(1).fill("5");
+    assert.ok(await button("Tutup sesi").isDisabled());
+    await find(".count-row select").selectOption("rusak");
+    assert.ok(await button("Tutup sesi").isEnabled());
+    await both("opname-hitung");
     await click(".modern-nav [data-menu=Dashboard]");
     await find(".trend").waitFor();
-    await capture("dashboard");
+    assert.match(await find(".count-summary").innerText(),/3.500/);
+    await both("dashboard");
+    for (const [label,start] of [["Kemarin","19"],["7 hari","14"],["Bulan ini","01"],["Hari ini","20"]]) {
+      await button(label).click();
+      await page.getByText(new RegExp(start+"/11/2026")).first().waitFor();
+      await find(".trend").waitFor();
+    }
+    await button("Pilih tanggal").click();
+    await find("input[type=date]").fill("2026-11-02");
+    await find(".trend").waitFor();
+    await both("dashboard-tanggal");
     assert.ok(
       await find(".trend").evaluate(
         (el) =>
@@ -552,6 +601,11 @@ async function check(width, height) {
     await click("[data-section=Sif]");
     await find("[data-page=Sif]").waitFor();
     await click(".modern-nav [data-menu=Akun]");
+    await find(".business-profile input[type=file]").waitFor();
+    assert.equal(await page.locator(".palette button").count(),6);
+    await click(".palette [data-palette=laut]");
+    assert.equal(await find(".palette [aria-pressed=true]").getAttribute("data-palette"),"laut");
+    await both("profil");
     await button("Tampilan").click();
     await button("Baris").click();
     await button("Gelap").click();
@@ -621,13 +675,13 @@ async function check(width, height) {
       mock.me = { ...data.me, role: "cashier", permissions: {} };
       await page.reload();
       await find(grid).waitFor();
-      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Pengaturan"]);
+      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Profil"]);
       await checkCenter();
       assert.equal(await page.locator(".register-tabs").count(), 0);
       mock.me = { ...mock.me, permissions: { stok: true, servis: true } };
       await page.reload();
       await find(grid).waitFor();
-      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Katalog", "Pengaturan"]);
+      assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Katalog", "Profil"]);
       await checkCenter();
       assert.equal(await page.locator("[data-section=Servis]").count(), 1);
       mock.me = {
@@ -645,7 +699,7 @@ async function check(width, height) {
       mock.me = { ...data.me, role: "superadmin", merchant_id: null };
       await page.reload();
       await find(".modern-nav").waitFor();
-      assert.deepEqual(await navLabels(), ["Platform", "Pengaturan"]);
+      assert.deepEqual(await navLabels(), ["Platform", "Profil"]);
     }
     assert.deepEqual(errors, []);
     console.log(width + "x" + height, "OK");

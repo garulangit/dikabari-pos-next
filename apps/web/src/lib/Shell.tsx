@@ -57,7 +57,7 @@ const links: Record<string, [string, GlyphName]> = {
   Laporan: ["Laporan", "chart-no-axes-combined"],
   Servis: ["Servis", "wrench"],
   Platform: ["Kelola usaha", "store"],
-  Akun: ["Pengaturan", "settings"],
+  Akun: ["Profil", "settings"],
 };
 
 function SignOut() {
@@ -80,7 +80,7 @@ const groups: { title: string; icon: GlyphName; pages: string[] }[] = [
   { title: "Transaksi", icon: "receipt-text", pages: ["Riwayat", "Sif"] },
   { title: "Kasir", icon: "shopping-cart", pages: ["Kasir", "Servis"] },
   { title: "Katalog", icon: "package", pages: ["Katalog", "Stok"] },
-  { title: "Pengaturan", icon: "settings", pages: ["Akun"] },
+  { title: "Profil", icon: "settings", pages: ["Akun"] },
 ];
 
 function ModernNav({
@@ -334,6 +334,10 @@ export function Shell({
 }) {
   const [theme] = useShellTheme();
   const modern = theme === "modern";
+  useLayoutEffect(()=>{
+    document.documentElement.dataset.palette=u.palette;
+    return ()=>{delete document.documentElement.dataset.palette;};
+  },[u.palette]);
   const owner = u.role === "owner";
   const tabs =
     u.role === "superadmin"

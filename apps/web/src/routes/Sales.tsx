@@ -396,7 +396,7 @@ export function Receipt({
           <div>{r.cashier_name}</div>
           <div>{r.order_type === "takeaway" ? "Bungkus" : "Di tempat"}</div>
           {r.repair_reference && <div>{r.repair_reference}</div>}
-          <div>
+          <div data-status={r.status}>
             {r.status === "completed"
               ? "LUNAS"
               : r.status === "cancelled"

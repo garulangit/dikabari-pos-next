@@ -10,7 +10,7 @@ import { Shifts, History, Settings } from "./Sales";
 import { Catalog } from "./Catalog";
 import { useEffect, useState } from "react";
 import * as s from "@pos/shared";
-import { base, call, date, Failure } from "../lib/api";
+import { base, call, date, Failure, encode } from "../lib/api";
 import { Form, Field, Action, useLoad, Loading, LoadError } from "../lib/ui";
 function GoogleMark() {
   return (
@@ -502,6 +502,7 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
     "Tampilan",
   ];
   const [tab, set] = useState(tabs[0]);
+  const [color, pick] = useState(u.palette);
   const [unlinkGoogle, setUnlinkGoogle] = useState(false);
   return (
     <div className="stack settings">
@@ -512,6 +513,71 @@ export function Account({ u, plan }: { u: s.User; plan: string }) {
           kembali akses.
         </p>
       )}
+      <section className="card business-profile">
+        <div className="brand-identity">
+          {u.logo && u.enabled ? (
+            <img
+              src={base + "/api/file/logo/" + u.merchant_id}
+              alt="Logo usaha"
+              crossOrigin="use-credentials"
+            />
+          ) : (
+            <strong>{(u.business || u.name).slice(0, 2).toUpperCase()}</strong>
+          )}
+          <div>
+            <small>
+              PROFIL ·{" "}
+              {u.role === "owner"
+                ? "Pemilik"
+                : u.role === "cashier"
+                  ? "Kasir"
+                  : "Superadmin"}
+            </small>
+            <h1>{u.business || u.name}</h1>
+            {u.address && <p>{u.address}</p>}
+            <p>{u.username || u.google_email || u.name}</p>
+          </div>
+        </div>
+        {active && (
+          <Form
+            submit="Simpan profil"
+            onSave={async (_, form) => {
+              await call(s.setBrand, {
+                palette: color,
+                logo: await encode(form, "logo"),
+              });
+              location.reload();
+            }}
+          >
+            <Field
+              label="Ganti logo usaha"
+              type="file"
+              name="logo"
+              accept="image/png,image/jpeg,image/webp"
+              required={false}
+            />
+            <fieldset>
+              <legend>Warna usaha</legend>
+              <div className="palette">
+                {s.palette.options.map((p) => (
+                  <button
+                    type="button"
+                    key={p}
+                    data-palette={p}
+                    aria-pressed={color === p}
+                    onClick={() => pick(p)}
+                  >
+                    <i />
+                    {p}
+                    {color === p ? " ✓" : ""}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </Form>
+        )}
+      </section>
+      <h2>Pengaturan</h2>
       <nav className="subnav" aria-label="Bagian pengaturan">
         {tabs.map((t) => (
           <button

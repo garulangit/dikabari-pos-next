@@ -68,6 +68,9 @@ export function reports(app: API) {
  coalesce((select sum(amount) from repair_deposits r where r.merchant_id=${m} and r.payment_method=p.payment_method and r.refunded_at>=${a} and r.refunded_at<${b}),0) returns,
  coalesce((select sum(total-deposit) from sales x where x.merchant_id=${m} and x.payment_method=p.payment_method and x.refunded_at>=${a} and x.refunded_at<${b}),0) refunds
  from (values('cash'),('qris')) as p(payment_method)`;
-    return { rows, top, low, flows };
+    const [count] = await sql`select id,state,revision,opened_at,closed_at,opened_by,closed_by,matched,delta,value
+      from pos_stock_counts where merchant_id=${m} and state='closed' and closed_at>=${a} and closed_at<${b}
+      order by closed_at desc,id desc limit 1`;
+    return { rows, top, low, flows, count:count??null };
   });
 }

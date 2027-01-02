@@ -108,7 +108,7 @@ export async function serve() {
         await page.locator('[data-menu="Kasir"]').click();
         await page.locator(".jump").waitFor();
         await click("Mode gelap");
-        await click("Pengaturan");
+        await click("Profil");
         await click("Tampilan");
         await click("Modern");
         await click("Baris");

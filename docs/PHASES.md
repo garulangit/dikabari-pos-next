@@ -98,3 +98,21 @@ pelepasan stok. P1-05 menguji edit catatan, penolakan pelanggan, larangan
 melewati persetujuan dan tautan versi aktif. Kedaluwarsa tautan 72 jam
 serta penggantian melalui revisi baru tetap berlaku. Penawaran awal langsung
 tetap mewakili persetujuan di tempat. Revisi alur tautan wajib memakai tautan.
+
+## Autopilot V2 · Tahap 04
+
+Kandidat v1.2.0. Migrasi aditif 013, satu sesi Stock Opname terbuka per
+usaha, hak stok. Simpan hitungan tanpa mutasi. Saat penutupan server
+memeriksa revisi, saldo, mutasi, modal dan reservasi, lalu mencatat selisih
+serta petugas dalam satu transaksi. Bila stok bergerak saat dihitung,
+batalkan sesi dan hitung ulang. Nilai selisih bersih memakai modal awal.
+Riwayat menampilkan maksimal 100 sesi terbaru.
+
+Dashboard memakai hari kalender WIB termasuk hari ini untuk rentang tujuh
+hari. Ringkasan memakai waktu tutup opname. Profil mempertahankan alamat
+menu Akun dan pengaturan lama. Perubahan logo serta satu dari enam warna
+dibatasi ke pemilik usaha aktif. Status pembayaran punya warna tersendiri.
+
+Verifikasi lokal mencakup PostgreSQL sementara, Worker, Chromium dengan
+API lokal, dan lima ukuran viewport dengan data simulasi. Tangkapan layar
+terang dan gelap disimpan sebagai bukti terpisah. Belum diuji di staging.

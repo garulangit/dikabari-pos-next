@@ -81,7 +81,9 @@ export const permissions = z
     refund: !!p.refund,
   }));
 export type Permissions = z.output<typeof permissions>;
+export const palette = z.enum(["hutan","laut","nila","anggur","tanah","batu"]);
 const profile = z.object({
+  palette: palette.nullish().transform(p=>p??"hutan"),
   permissions: permissions
     .nullable()
     .transform((p) => p ?? permissions.parse({})),
@@ -550,6 +552,27 @@ export const changes = endpoint(
   z.object({ id }).strict(),
   logs.output,
 );
+export const reason = z.enum(["rusak", "hilang", "salah catat", "kedaluwarsa"]);
+export const countSummary = z.object({
+  id, state:z.enum(["open","closed","cancelled"]), opened_at:stamp, closed_at:stamp.nullable(),
+  revision:money, matched:money.nullable(), delta:z.number().int().nullable(), value:z.number().int().nullable(),
+  opened_by:id, closed_by:id.nullable()
+});
+const countLine=z.object({id,actual:money.max(999999999).nullable(),reason:reason.optional()}).strict();
+export const countDetail=countSummary.extend({items:z.array(countLine.extend({
+  name:z.string(), expected:z.number().int(), cost:money
+}).strip())});
+export type Count = z.output<typeof countDetail>;
+const countEdit=z.object({id,revision:money}).strict();
+const countWrite=countEdit.extend({items:z.array(countLine).min(1)});
+export const counts=endpoint("counts",empty,z.array(countSummary));
+export const readCount=endpoint("counts/read",z.object({id}).strict(),countDetail);
+export const openCount=endpoint("counts/open",z.object({key}).strict(),countDetail);
+export const saveCount=endpoint("counts/save",countWrite,countDetail);
+export const closeCount=endpoint("counts/close",countWrite,countDetail);
+export const cancelCount=endpoint("counts/cancel",countEdit,ok);
+export const setBrand=endpoint("brand",z.object({palette,logo:photo}).strict(),ok);
+
 export const report = endpoint(
   "reports",
   z
@@ -557,6 +580,7 @@ export const report = endpoint(
     .strict()
     .refine((d) => d.from <= d.to),
   z.object({
+    count: countSummary.nullable().default(null),
     rows: z.array(sale.extend({ cost: money, refunded_at: stamp.nullable() })),
     flows: z.array(
       z.object({

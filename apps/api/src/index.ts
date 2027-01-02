@@ -1,3 +1,4 @@
+import { inventory } from "./routes/inventory";
 import { backup } from "./lib/backup";
 import { security } from "./lib/security";
 import { repairs } from "./routes/repairs";
@@ -54,6 +55,7 @@ reports(app);
 sales(app);
 files(app);
 catalog(app);
+inventory(app);
 notifications(app);
 app.notFound((c) =>
   c.json({ error: { code: "not_found", message: "Tidak ditemukan" } }, 404),

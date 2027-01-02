@@ -1,3 +1,4 @@
+import { StockCount } from "./StockCount";
 import { Rupiah } from "../lib/Rupiah";
 import { Glyph } from "../lib/Glyph";
 import { useViewMode } from "../lib/view";
@@ -505,6 +506,8 @@ export function Catalog({
     view(undefined);
     refresh();
   };
+  const [counting, count] = useState(false);
+  if (inventory && counting) return <StockCount back={()=>{count(false);refresh();}}/>;
   if (edit !== undefined || stock)
     return (
       <div className={stock ? "stack" : "stack product-editor"}>
@@ -554,6 +557,7 @@ export function Catalog({
               <h1>Stok produk</h1>
               <small>Diurutkan dari stok terendah.</small>
             </div>
+            <button className="primary" onClick={()=>count(true)}>Stock Opname</button>
             <button onClick={() => go("Katalog")}>
               <Glyph name="package" />
               Kelola produk

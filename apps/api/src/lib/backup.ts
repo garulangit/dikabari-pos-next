@@ -18,6 +18,7 @@ const tenantTables = [
   "repair_quote_history",
   "repair_deposits",
   "pos_payment_requests",
+  "pos_stock_counts",
   "pos_payment_reviews",
 ] as const;
 const utf8 = new TextEncoder();

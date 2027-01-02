@@ -102,7 +102,7 @@ function App() {
           <Login plan={info} />
         )}
       </main>
-      <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.1.1</div>
+      <footer className="row justify-between"><div>© 2026 All rights reserved.<br/>Developed with 💘 by Andhika Febri<br/>POS Dikabari v.1.2.0</div>
         {!landing && (
           <div className="row">
             <a href="/privasi">Privasi</a>

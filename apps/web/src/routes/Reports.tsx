@@ -44,6 +44,12 @@ export function csv(rows: s.Report["rows"]) {
 function period(mode: string) {
   const now = new Date(Date.now() + 7 * 3600000),
     to = now.toISOString().slice(0, 10);
+  if (mode === "yesterday") {
+    now.setUTCDate(now.getUTCDate() - 1);
+    const day = now.toISOString().slice(0, 10);
+    return { from: day, to: day };
+  }
+  if (mode === "seven") now.setUTCDate(now.getUTCDate() - 6);
   if (mode === "month") now.setUTCDate(1);
   if (mode === "week")
     now.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
@@ -55,11 +61,13 @@ export function Reports({ dashboard, go }: Navigation) {
   const [preset, choose] = useState("month");
   const [range, set] = useState(period("month"));
   const key = JSON.stringify(range);
-  const { data: loaded, error, refresh } = useLoad(
-    async () => ({ key, report: await call(s.report, range) }),
-    key,
-    { clearOnLoad: true },
-  );
+  const {
+    data: loaded,
+    error,
+    refresh,
+  } = useLoad(async () => ({ key, report: await call(s.report, range) }), key, {
+    clearOnLoad: true,
+  });
   const data = loaded?.key === key && !error ? loaded.report : undefined;
 
   return (
@@ -93,21 +101,32 @@ export function Reports({ dashboard, go }: Navigation) {
         )}
       </div>
       <div className="row justify-between">
-        <div className="segments">
-          {["day", "week", "month"].map((v, i) => (
+        <div className={dashboard ? "segments periods" : "segments"}>
+          {(dashboard
+            ? ["day", "yesterday", "seven", "month", "custom"]
+            : ["day", "week", "month"]
+          ).map((v, i) => (
             <button
               key={v}
               aria-pressed={preset === v}
               onClick={() => {
                 choose(v);
-                set(period(v));
+                if (v !== "custom") set(period(v));
               }}
             >
-              {["Hari ini", "Minggu ini", "Bulan ini"][i]}
+              {dashboard
+                ? [
+                    "Hari ini",
+                    "Kemarin",
+                    "7 hari",
+                    "Bulan ini",
+                    "Pilih tanggal",
+                  ][i]
+                : ["Hari ini", "Minggu ini", "Bulan ini"][i]}
             </button>
           ))}
         </div>
-        {dashboard ? (
+        {dashboard && preset !== "custom" ? (
           <button className="link" onClick={() => go("Laporan")}>
             Lihat laporan <Glyph name="arrow-right" size={16} />
           </button>
@@ -116,12 +135,16 @@ export function Reports({ dashboard, go }: Navigation) {
             {(["from", "to"] as const).map((key) => (
               <Field
                 key={key}
-                label={key === "from" ? "Dari tanggal (tgl/bln/thn)" : "Sampai tanggal (tgl/bln/thn)"}
+                label={
+                  key === "from"
+                    ? "Dari tanggal (tgl/bln/thn)"
+                    : "Sampai tanggal (tgl/bln/thn)"
+                }
                 lang="id-ID"
                 type="date"
                 value={range[key]}
                 onChange={(e) => {
-                  choose("");
+                  choose("custom");
                   set({ ...range, [key]: e.target.value });
                 }}
               />
@@ -138,7 +161,7 @@ export function Reports({ dashboard, go }: Navigation) {
           data={data}
           dashboard={dashboard}
           go={go}
-          hourly={preset === "day"}
+          hourly={range.from === range.to}
         />
       )}
     </>
@@ -179,7 +202,13 @@ function Summary({
   const series = hourly
     ? Array.from({ length: 24 }, (_, h) => {
         const key = String(h).padStart(2, "0");
-        return daily.find((d) => d.day.startsWith(key)) || { day: key + ".00", revenue: 0, count: 0 };
+        return (
+          daily.find((d) => d.day.startsWith(key)) || {
+            day: key + ".00",
+            revenue: 0,
+            count: 0,
+          }
+        );
       })
     : daily;
   const maxDay = Math.max(1, ...series.map((d) => d.revenue));
@@ -286,6 +315,20 @@ function Summary({
           </div>
         ))}
       </dl>
+      {dashboard && (
+        <section className="card count-summary">
+          <h2>Opname terakhir</h2>
+          {data.count ? (
+            <p>
+              #{data.count.id} · {date(data.count.closed_at!)} WIB ·{" "}
+              {data.count.matched} cocok · Selisih {data.count.delta} unit ·{" "}
+              {rp(data.count.value!)}
+            </p>
+          ) : (
+            <p className="muted">Belum ada sesi ditutup pada periode ini.</p>
+          )}
+        </section>
+      )}
       {dashboard ? (
         <div className="overview">
           <section className="card">
@@ -313,7 +356,9 @@ function Summary({
                       <i style={{ height: (100 * r.revenue) / maxDay + "%" }} />
                       <span>
                         {i % Math.ceil(series.length / 5) === 0
-                          ? hourly ? r.day.slice(0, 2) + ".00" : r.day.split("/").slice(0, 2).join("/")
+                          ? hourly
+                            ? r.day.slice(0, 2) + ".00"
+                            : r.day.split("/").slice(0, 2).join("/")
                           : ""}
                       </span>
                       <b>

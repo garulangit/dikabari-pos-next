@@ -48,7 +48,7 @@ beforeAll(async () => {
       "utf8",
     ),
   );
-  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login", "012_payment_reviews"]) {
+  for (const migration of ["009_choose_on_click", "010_notification_dismissals", "011_google_login", "013_inventory_brand", "012_payment_reviews"]) {
     await db.unsafe(readFileSync(`../../packages/db/migrations/${migration}.sql`, "utf8"));
   }
 }, 30000);
@@ -786,6 +786,7 @@ it("encrypts and reopens a tenant snapshot and media, without sessions", async (
     put: async (k: string, b: Buffer) => objects.set(k, b),
   } as unknown as R2Bucket;
   env.FILES = {
+    ...env.FILES,
     get: async (k: string) => ({ arrayBuffer: async () => files.get(k) }),
   } as unknown as R2Bucket;
   const prefix = await backup(env);
@@ -1072,4 +1073,52 @@ it("P1-05 keeps approval valid through notes and rejects bypass via progress or 
   await post("public/offer",link);
   await post("public/decide",{...link,confirmed:true,decision:"rejected"});
   await step("repairing",422);
+});
+
+it("counts physical inventory atomically, rejects stale or unreasoned counts and reports in WIB", async()=>{
+  const key=crypto.randomUUID();
+  const open=async()=>(await post("counts/open",{key},owner)).result;
+  await post("counts/open",{key},cashier,403);
+  await post("counts",{},admin,403);
+  const session=await open();
+  expect((await open()).id).toBe(session.id);
+  const {id}=session;
+  const details=async()=>(await post("counts/read",{id},owner)).result;
+  const {items}=await details();
+  const lines=items.map((p:{id:number;expected:number})=>({id:p.id,actual:p.expected}));
+  const index=items.findIndex((p:{name:string})=>p.name==="Normal");
+  const p=items[index];
+  const stock=async()=> (await post("products",{},owner)).result.find((x:{id:number})=>x.id===p.id).stock;
+  lines[index].actual--;
+  const finish={id,revision:0,items:lines};
+  await post("counts/close",finish,owner,422);
+  expect(await stock()).toBe(p.expected);
+  await post("counts/read",{id},other,404);
+  lines[index].reason="rusak";
+  const {revision}=(await post("counts/save",finish,owner)).result;
+  expect((await details()).items[index].actual).toBe(p.expected-1);
+  expect(await stock()).toBe(p.expected);
+  await post("counts/close",finish,owner,409);
+  const close={...finish,revision};
+  const result=(await post("counts/close",close,owner)).result;
+  expect(result).toMatchObject({matched:items.length-1,delta:-1,value:-3500});
+  expect((await post("counts/close",close,owner)).result).toEqual(result);
+  expect(await stock()).toBe(p.expected-1);
+  const rows=(await post("stock/history",{id:p.id},owner)).result;
+  expect(rows.filter((r:{note:string})=>r.note.includes("Opname #"+id))).toHaveLength(1);
+  const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+  expect((await post("reports",{from:day,to:day},owner)).result.count.id).toBe(id);
+  expect((await post("reports",{from:"2000-01-01",to:"2000-01-01"},owner)).result.count).toBeNull();
+  const fresh=(await post("counts/open",{key:crypto.randomUUID()},owner)).result;
+  await post("stock",{id:p.id,type:"restock",quantity:1,expected:p.expected-1,note:"Masuk"},owner);
+  await post("counts/close",{...finish,id:fresh.id},owner,409);
+  await post("counts/cancel",{id:fresh.id,revision:0},owner);
+  expect(await stock()).toBe(p.expected);
+});
+it("restricts branding to the owner and the six shared presets", async()=>{
+  await post("brand",{palette:"pink"},owner,422);
+  await post("brand",{palette:"laut"},cashier,403);
+  await post("brand",{palette:"laut",logo:photo},owner);
+  expect((await post("me",{},cashier)).result.palette).toBe("laut");
+  expect((await post("me",{},other)).result.palette).toBe("hutan");
 });
