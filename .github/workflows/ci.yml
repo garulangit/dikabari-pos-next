@@ -29,6 +29,22 @@ jobs:
           POS_TEST_BROWSER="$(command -v google-chrome || command -v chromium)"
           test -x "$POS_TEST_BROWSER"
           "$POS_TEST_BROWSER" --version
-          export POS_TEST_BROWSER
-          npm test -w apps/api -- --reporter=verbose
-          node apps/web/test/display.mjs
+          echo "POS_TEST_BROWSER=$POS_TEST_BROWSER" >> "$GITHUB_ENV"
+      - name: Test API and Worker in Chromium
+        env:
+          TZ: UTC
+        shell: bash
+        run: |
+          npm test -w apps/api -- --reporter=verbose |& tee "$RUNNER_TEMP/api.log" || {
+            grep -oE 'test/[a-z.]+ts:[0-9]+:[0-9]+' "$RUNNER_TEMP/api.log" | head -10 | sed 's/^/::error::API /'
+            exit 1
+          }
+      - name: Check display in Chromium
+        env:
+          TZ: UTC
+        shell: bash
+        run: |
+          node apps/web/test/display.mjs |& tee "$RUNNER_TEMP/display.log" || {
+            grep -oE 'display.mjs:[0-9]+:[0-9]+' "$RUNNER_TEMP/display.log" | head -5 | sed 's/^/::error::UI /'
+            exit 1
+          }

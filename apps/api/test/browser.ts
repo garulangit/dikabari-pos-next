@@ -227,9 +227,10 @@ async function checkThemes(page: Page, origin: string, password: string) {
     await page.locator(".options-add").click();
     await page.locator(".jump").click();
     await click("Hold pesanan ini");
-    await page.locator(".held-item").waitFor();
+    await page.locator('.terminal[data-saving="false"] .held-item').waitFor();
     await click("Kembali ke menu");
     await pick("Ayam");
+    await page.locator('.terminal[data-saving="false"] .jump').filter({hasText:"Rp12.000"}).waitFor();
     await selectTheme(theme === "Klasik" ? "Modern" : "Klasik");
     expect(await page.locator(".jump").innerText()).toContain("Rp12.000");
     await selectTheme(theme);

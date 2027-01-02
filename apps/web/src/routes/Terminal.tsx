@@ -356,6 +356,7 @@ function Register({
   const paymentDialog = useRef<HTMLDialogElement>(null);
   const [cartOpen, openCart] = useState(false);
   const [tab, setTab] = useState<"pesanan" | "hold">("pesanan");
+  const [writes, setWrites] = useState(0);
   const [draft, set] = useState<Draft>(),
     [failed, block] = useState(false),
     [notice, say] = useState(""),
@@ -419,11 +420,14 @@ function Register({
     confirmQR(false);
     tender("");
     try {
+      setWrites(n => n + 1);
       await store.current!.write(next);
       return true;
     } catch {
       block(true);
       return false;
+    } finally {
+      setWrites(n => n - 1);
     }
   };
   const change = (patch: Partial<Cart>) => write({ held, active: { ...active, ...patch } });
@@ -595,6 +599,7 @@ function Register({
     <div
       className="terminal"
       data-layout-mode={layout}
+      data-saving={writes > 0}
       data-cart={cartOpen}
       data-docked={docked}
       onKeyDown={(e) => {

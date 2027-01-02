@@ -383,7 +383,7 @@ if (process.env.POS_TEST_BROWSER)
       await page.getByRole("button", { name: "Kurangi jumlah" }).click();
       await click("Hold pesanan ini");
       await page
-        .locator(".held-item")
+        .locator('.terminal[data-saving="false"] .held-item')
         .getByText("Rp12.000", { exact: true })
         .waitFor();
       await page.reload();
