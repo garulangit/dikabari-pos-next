@@ -276,6 +276,44 @@ it("serializes concurrent payments, recovers lost QRIS receipt, reverses and rec
 
 import { chromium } from "playwright-core";
 import { extname } from "node:path";
+import { expectPaidReceipt, serve } from "./browser";
+
+if (process.env.POS_TEST_BROWSER)
+  it("rejects a wrong receipt total or status even when other rows match", async () => {
+    const browser = await chromium.launch({
+      executablePath: process.env.POS_TEST_BROWSER,
+    });
+    try {
+      const page = await browser.newPage();
+      const render = (status: string, amount: string, reason = "") =>
+        page.setContent(`<article class="paper">
+          <div class="receipt-head">
+            <div>${status}</div>
+            ${reason && `<div>${reason}</div>`}
+          </div>
+          <div>Subtotal Rp12.000</div>
+          <div class="receipt-total">TOTAL<br>Rp&nbsp;${amount}</div>
+          <div>CASH Rp12.000</div>
+        </article>`);
+      await render("LUNAS", "12.000");
+      await expectPaidReceipt(page, "Rp12.000");
+      await render("LUNAS", "12.000.000");
+      await expect(expectPaidReceipt(page, "Rp12.000")).rejects.toThrow(
+        "Total struk",
+      );
+      await render("BELUM LUNAS", "12.000");
+      await expect(expectPaidReceipt(page, "Rp12.000")).rejects.toThrow(
+        "Status struk",
+      );
+      await render("DIKEMBALIKAN", "12.000", "LUNAS");
+      await expect(expectPaidReceipt(page, "Rp12.000")).rejects.toThrow(
+        "Status struk",
+      );
+    } finally {
+      await browser.close();
+    }
+  }, 15000);
+
 if (process.env.POS_TEST_BROWSER)
   it("recovers encrypted cart and missing payment response on mobile", async () => {
     const browser = await chromium.launch({
@@ -344,7 +382,10 @@ if (process.env.POS_TEST_BROWSER)
       await page.locator('.order-line [aria-label="Tambah jumlah"]').click();
       await page.getByRole("button", { name: "Kurangi jumlah" }).click();
       await click("Hold pesanan ini");
-      await page.waitForTimeout(150);
+      await page
+        .locator(".held-item")
+        .getByText("Rp12.000", { exact: true })
+        .waitFor();
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
       await page.locator(".jump").click();
@@ -360,10 +401,7 @@ if (process.env.POS_TEST_BROWSER)
       await page.reload();
       await page.locator('[data-menu="Kasir"]').click();
       await click("Periksa status pembayaran");
-      await page.locator(".paper").waitFor();
-      expect(await page.locator(".paper").innerText()).toContain(
-        "TOTAL Rp12.000",
-      );
+      await expectPaidReceipt(page, "Rp12.000");
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(390);
@@ -794,7 +832,7 @@ it("serves 40 concurrent authenticated requests over two isolated merchants", as
 if (process.env.POS_TEST_BROWSER)
   it("boots the bundled Worker with Hyperdrive emulator and private R2", async () => {
     const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
-    const site = await (await import("./browser")).serve();
+    const site = await serve();
     const worker = new Miniflare(
       convertV4MiniflareOptions({
         modules: true,
