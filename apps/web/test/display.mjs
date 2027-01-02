@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { me } from "@pos/shared";
 import { chromium } from "playwright-core";
 
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -105,6 +106,8 @@ const data = {
     logo: null,
     id: 1,
     name: "Dewi",
+    username: "dewi",
+    google_email: null,
     role: "owner",
     merchant_id: 1,
     session_version: 1,
@@ -168,8 +171,10 @@ function image(id) {
     <rect width="180" height="120" fill="#${color}"/>
     <text x="90" y="84" font-family="Noto Color Emoji" font-size="68" text-anchor="middle">${menu[id - 1][2]}</text></svg>`;
 }
+// Fail on fixture drift before waiting for a screen that cannot load.
+me.output.parse(data.me);
 const browser = await chromium.launch({ executablePath: process.env.POS_TEST_BROWSER });
-async function check(width, height) {
+async function openProfile(width, height) {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: width < 1200,
@@ -181,7 +186,7 @@ async function check(width, height) {
   await page.clock.setFixedTime(new Date("2026-11-20T06:00:00Z"));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  let user = data.me;
+  const mock = { ...data };
   const failures = new Set();
   const notifications = [
     [
@@ -215,7 +220,6 @@ async function check(width, height) {
           status: 503,
           json: { error: { code: "internal", message: "Layanan tidak tersedia" } },
         });
-      if (key === "me") return route.fulfill({ json: user });
       if (key === "notifications/read") {
         const { keys, ids } = route.request().postDataJSON();
         for (const n of notifications)
@@ -230,14 +234,54 @@ async function check(width, height) {
         return route.fulfill({
           json: rows.filter((x) => x.number.includes(route.request().postDataJSON().q)),
         });
-      if (!(key in data)) errors.push("Missing mock: " + key);
-      return route.fulfill({ json: data[key] ?? [] });
+      if (!(key in mock)) errors.push("Missing mock: " + key);
+      return route.fulfill({ json: mock[key] ?? [] });
     }
     return route.fulfill({ path: root + (pathname === "/" ? "index.html" : pathname.slice(1)) });
   });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const save = async () => {
+    await button("Simpan tampilan").click();
+    await page.getByText("Tampilan tersimpan.", { exact: true }).waitFor();
+  };
+  return { page, mock, errors, failures, button, save };
+}
+
+async function checkFreshProfile() {
+  const { page, errors, button, save } = await openProfile(360, 800);
+  try {
+    await page.goto("http://localhost:5173/#/kasir");
+    await page.locator('html[data-layout="modern"] .modern-nav').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("pos-shell-theme")), null);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.locator('html[data-theme="light"]').waitFor();
+    await button("Pengaturan").click();
+    await button("Tampilan").click();
+    for (const name of ["Modern", "Kotak", "Terang"])
+      assert.equal(await button(name).getAttribute("aria-pressed"), "true");
+    await button("Klasik").click();
+    await button("Baris").click();
+    await button("Gelap").click();
+    await page.getByText("Perubahan belum disimpan.", { exact: true }).waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-layout"), "modern");
+    await save();
+    await page.reload();
+    await page.locator('html[data-layout="side"][data-theme="dark"] .sidebar').waitFor();
+    await page.locator('[data-menu="Kasir"]').click();
+    await page.locator(".shelf.list").waitFor();
+    assert.deepEqual(errors, []);
+    console.log("360x800 fresh Modern -> saved Klasik/Baris/Gelap after reload OK");
+  } finally {
+    await page.close();
+  }
+}
+
+async function check(width, height) {
+  const { page, mock, errors, failures, button, save } = await openProfile(width, height);
   const find = (q) => page.locator(q).first();
   const click = async (q) => find(q).click();
-  const button = (name) => page.getByRole("button", { name, exact: true });
   const go = async (route, q) => {
     await page.evaluate((r) => {
       location.hash = "#/" + r;
@@ -277,9 +321,12 @@ async function check(width, height) {
       });
   };
   try {
-    await page.goto("http://localhost:5173/#/kasir");
+    await page.goto("http://localhost:5173/#/akun");
+    await button("Tampilan").click();
+    await button("Klasik").click();
+    await save();
     const grid = ".shelf article>button:first-child";
-    await find(grid).waitFor();
+    await go("kasir", grid);
     const bottom = width < 640 || width <= height;
     assert.equal(
       await find(".terminal").getAttribute("data-layout-mode"),
@@ -317,6 +364,7 @@ async function check(width, height) {
     );
     await capture("tampilan-klasik");
     await button("Modern").click();
+    await save();
     await find(".modern-nav").waitFor();
     const navLabels = () => page.locator(".modern-nav button").allInnerTexts();
     assert.deepEqual(await navLabels(), ["Home", "Transaksi", "Kasir", "Katalog", "Pengaturan"]);
@@ -358,9 +406,11 @@ async function check(width, height) {
     const modernPanel = await size(".basket");
     assert.ok(modernPanel.y + modernPanel.height <= navY);
     await capture("kasir-modern");
-    await page.emulateMedia({ colorScheme: "dark" });
+    // Saving appearance pins the color, so system changes no longer toggle it.
+    await button("Mode gelap").click();
+    await find('html[data-theme="dark"]').waitFor();
     await capture("kasir-modern-gelap");
-    await page.emulateMedia({ colorScheme: "light" });
+    await button("Mode terang").click();
     await click("[data-section=Servis]");
     await button("Terima servis").waitFor();
     assert.equal(await find(".modern-nav [aria-current]").innerText(), "Kasir");
@@ -396,9 +446,10 @@ async function check(width, height) {
     }
     await discount.fill("0");
     await click(".discount-toggle");
+    await button("Mode gelap").click();
+    await find('html[data-theme="dark"]').waitFor();
     await click(".edit-line");
     await page.locator("input[name=g0]").nth(5).check();
-    await page.emulateMedia({ colorScheme: "dark" });
     if (bottom) await click(".recap-toggle");
     await capture("submenu-gelap");
     assert.ok(
@@ -412,7 +463,7 @@ async function check(width, height) {
     );
     await click(".options-add");
     assert.match(await find(".checkout").innerText(), /Rp62.000/);
-    await page.emulateMedia({ colorScheme: "light" });
+    await button("Mode terang").click();
     if (bottom) await click(".return-menu");
     for (let n = 3; n < 13; n++) await page.locator(grid).nth(n).click();
     if (bottom) await click(".jump");
@@ -480,8 +531,10 @@ async function check(width, height) {
     await button("Tampilan").click();
     await button("Baris").click();
     await button("Gelap").click();
+    await save();
     assert.equal(await find("html").getAttribute("data-theme"), "dark");
     await button("Mode terang").click();
+    await page.getByRole("button", { name: "Terang", exact: true, pressed: true }).waitFor();
     assert.equal(await button("Terang").getAttribute("aria-pressed"), "true");
     failures.add("notifications");
     await page.reload();
@@ -541,20 +594,20 @@ async function check(width, height) {
     await page.locator(grid).nth(1).click();
     await page.getByText(/Batas 999 item/).waitFor();
     if (width === 390) {
-      user = { ...data.me, role: "cashier", permissions: {} };
+      mock.me = { ...data.me, role: "cashier", permissions: {} };
       await page.reload();
       await find(grid).waitFor();
       assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Pengaturan"]);
       await checkCenter();
       assert.equal(await page.locator(".register-tabs").count(), 0);
-      user = { ...user, permissions: { stok: true, servis: true } };
+      mock.me = { ...mock.me, permissions: { stok: true, servis: true } };
       await page.reload();
       await find(grid).waitFor();
       assert.deepEqual(await navLabels(), ["Transaksi", "Kasir", "Katalog", "Pengaturan"]);
       await checkCenter();
       assert.equal(await page.locator("[data-section=Servis]").count(), 1);
-      user = {
-        ...user,
+      mock.me = {
+        ...mock.me,
         permissions: { stok: true, laporan: true, servis: true },
         repairs_enabled: false,
       };
@@ -565,12 +618,13 @@ async function check(width, height) {
       assert.equal(await page.locator(".modern-nav [data-menu=Laporan]").innerText(), "Home");
       await click(".modern-nav [data-menu=Akun]");
       await find(".subnav").waitFor();
-      user = { ...data.me, role: "superadmin", merchant_id: null };
+      mock.me = { ...data.me, role: "superadmin", merchant_id: null };
       await page.reload();
       await find(".modern-nav").waitFor();
       assert.deepEqual(await navLabels(), ["Platform", "Pengaturan"]);
     }
     assert.deepEqual(errors, []);
+    console.log(width + "x" + height, "OK");
   } catch (e) {
     console.error(width, height, (await page.locator("body").innerText()).slice(-540));
     throw e;
@@ -579,6 +633,7 @@ async function check(width, height) {
   }
 }
 try {
+  await checkFreshProfile();
   for (const [w, h] of sizes) await check(w, h);
 } finally {
   await browser.close();

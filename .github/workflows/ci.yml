@@ -15,6 +15,20 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run test
+      - run: env -u POS_TEST_BROWSER npm test
       - run: npm run build
-      - run: test -x "$(which google-chrome)" && POS_TEST_BROWSER=$(which google-chrome) npm test -w apps/api
+        env:
+          VITE_API_ORIGIN: ""
+      - name: Verify local builds in Chromium
+        shell: bash
+        env:
+          TZ: UTC
+        run: |
+          git rev-parse HEAD
+          sha256sum apps/api/dist/index.js apps/web/dist/{index.html,sw.js,assets/*}
+          POS_TEST_BROWSER="$(command -v google-chrome || command -v chromium)"
+          test -x "$POS_TEST_BROWSER"
+          "$POS_TEST_BROWSER" --version
+          export POS_TEST_BROWSER
+          npm test -w apps/api -- --reporter=verbose
+          node apps/web/test/display.mjs
